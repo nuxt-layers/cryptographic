@@ -11,3 +11,5 @@
 - Reconcile normative CMS/COSE encodings and opaque-handle semantics, bind standalone encapsulation and wrapping to exact purpose and encapsulation bytes, and add reproducible synthetic reference fixtures for all seven profiles with separate positive-control inspection evidence. External security review and artefact acceptance remain outstanding.
 
 - Clarify acceptance-test ownership boundaries: cryptographic context binding, supplied authority/constraints and provider contract enforcement are library obligations; IAM, policy evaluation, durable custody/staging and consumer-owned workflows remain external. Preserve all 44 case identifiers and security requirements.
+
+- Expand the 44 acceptance cases into a traceable three-phase test specification, add seven architectural verification groups, explicit assertions and failure/limit parameterisation, Vitest harness strategy, coverage methodology and outstanding authoritative decisions. Documentation only; no executable tests or verification runs.
