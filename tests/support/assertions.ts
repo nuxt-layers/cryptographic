@@ -1,6 +1,8 @@
 import { expect } from 'vitest'
 import type { Result, Verification, ErrorCode } from '@nuxt-layers/cryptographic'
-export function value<T>(result: Result<T>): T {
+export function value<T>(result: Result<T>): T
+export function value(result: Verification): 'valid'
+export function value(result: Result<unknown> | Verification): unknown {
   expect(result.contractVersion).toBe(1)
   expect(result.status, JSON.stringify(result)).toBe('success')
   expect(result).not.toHaveProperty('error')
