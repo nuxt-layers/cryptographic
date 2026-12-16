@@ -5,7 +5,7 @@ This ledger maps the approved acceptance specification to executable tests or re
 | Group | Executable test locations | Separate or remaining acceptance evidence |
 |---|---|---|
 | A01, C01 | consumer/verify.mjs, journey.ts, type-contract.ts, contract/exports.test.ts | Actual packed package, resolved lockfile, real package export/dependency inspection |
-| A02, A05 | contract/exports.test.ts, catalogue.test.ts, types.ts, consumer/type-contract.ts | Independent offline validation of every published schema projection and Error Normalisation schema, deep immutability |
+| A02, A05 | contract/exports.test.ts, schemas.test.ts, catalogue.test.ts, types.ts, consumer/type-contract.ts | Actual schema compilation and source-owned catalogue acceptance; separate designated Error Normalisation schema evidence if published |
 | A03 | browser/public.test.ts, signature.test.ts, consumer/verify.mjs --browser, functional/digest.test.ts | Actual selected browser public-only binding, browser bundle closure, supported minimum runtime evidence |
 | A04 | provider/selected.test.ts, known-answer/primitive-controls.test.ts | Reviewed dependency integrity/licence/provenance, threat model, side-channel assessment, production build secret scan |
 | A06 | consumer/journey.ts, type-contract.ts, fixtures and port-matrix.test.ts | Independent consumer type and operation evidence; no mock production package |
@@ -28,12 +28,12 @@ This ledger maps the approved acceptance specification to executable tests or re
 | K13 | security/mutations.test.ts, boundaries.test.ts | Further generated semantic corpus, all malformed/duplicate canonical structures and safe rejection where applicable |
 | K14 | functional/digest.test.ts, consumer/journey.ts | First release immutable external fixtures; future real compatible upgrade/historical revision evidence |
 | S01, S02, S03 | security/boundaries.test.ts, mutations.test.ts, port-matrix.test.ts | Full independently supplied scope/key/provider capability permutations, no IAM evaluation |
-| S04 | security/port-matrix.test.ts, faults.test.ts, races.test.ts | Actual durable nonce and usage accounting, alias/restart/cap evidence from selected provider |
+| S04 | security/port-matrix.test.ts, port-boundaries.test.ts, faults.test.ts, races.test.ts | Actual durable nonce and usage accounting, alias/restart/cap evidence from selected provider |
 | S05 | security/boundaries.test.ts, races.test.ts, functional/keys-signatures.test.ts | Actual provider abandonment, expiry and disposal; controlled time must measure actual runtime clock |
-| S06, S08 | security/port-matrix.test.ts, faults.test.ts, races.test.ts | Conditional port read/reconcile and compound cleanup scenarios, actual staging isolation and unresolved effects. Required path not reached is not pass. |
+| S06, S08 | security/port-matrix.test.ts, port-boundaries.test.ts, faults.test.ts, races.test.ts | Conditional port read/reconcile and compound cleanup scenarios, actual staging isolation and unresolved effects. Required path not reached is not pass. |
 | S07 | security/races.test.ts, port-matrix.test.ts | Runtime clock control validation, precise deadline boundary and cleanup/evidence overflow review |
 | S09 | contract/catalogue.test.ts, security/port-matrix.test.ts | Designated Error Normalisation schema validation and all observable occurrence/effect variants |
-| S10 | security/mutations.test.ts, boundaries.test.ts | Larger bounded seeded parser fuzz corpus and specialist abuse resistance evidence |
+| S10 | security/mutations.test.ts, boundaries.test.ts, fuzz.test.ts | Extended parser fuzz corpus and specialist abuse resistance evidence |
 | S11 | performance/full-workloads.test.ts, security/faults.test.ts | Recorded representative local latency, actual binding-admission limits |
 | S12 | performance/full-workloads.test.ts, fixtures/file-staging.ts, performance/memory-evidence.mjs | Actual reviewed per-invocation allocation instrumentation and evidence, never RSS-only |
 | S13 | contract/exports.test.ts, security/boundaries.test.ts, functional/stream-boundaries.test.ts, performance/local.test.ts | Exact canonical encoded-size controls and per-profile/binding resource measurements |

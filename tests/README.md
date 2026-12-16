@@ -4,7 +4,7 @@ This is a test-first contribution against contract 1, not passing evidence. Impo
 
 ## Run only after explicit authorisation
 
-Use the accepted toolchain and actual package. The independent browser primitive @noble/post-quantum 0.7.1 is a **development-only candidate** for public ML-DSA verification; review exact published package provenance, compatibility and licence before installing. It is not a runtime dependency choice or accepted shared baseline. The browser test exercises the documented KeyProvider with real primitive verification; separately establish the selected actual browser binding and packaged browser compatibility. Never ship test fixtures or private material in a browser bundle.
+Use the accepted toolchain and actual package. The independent browser primitive @noble/post-quantum 0.7.1 is a **development-only candidate** for public ML-DSA verification; review exact published package provenance, compatibility and licence before installing. Ajv 8.20.0 is a development-only candidate for offline Draft 2020-12 schema validation. Neither is a runtime dependency choice or accepted shared baseline. The browser test exercises the documented KeyProvider with real primitive verification; separately establish the selected actual browser binding and packaged browser compatibility. Never ship test fixtures or private material in a browser bundle.
 
 Prepare isolated synthetic reference fixtures in an empty directory (requires the reference environment documented in docs/reference-vectors/README.md):
 ```powershell
@@ -21,6 +21,7 @@ For the independent consumer supply CRYPTO_PACKAGE_TARBALL, a real local archive
 ```powershell
 $env:CRYPTO_PACKAGE_TARBALL = '<absolute-local-tarball>'
 pnpm run test:consumer
+pnpm run test:consumer:browser
 ```
 
 For performance supply CRYPTO_PERFORMANCE_OUTPUT (isolated results directory) and CRYPTO_SUBJECT_REVISION (actual tested commit); run dedicated performance project with no coverage or unrelated parallel workloads. File-backed staging is isolated test-owned storage, not production custody evidence. Latency uses 30 batches of four measured calls after warm-up; stream throughput uses three batches of four. Full-stream migration matrix, encrypt/decrypt and verification workloads use 64 MiB payloads and complete finalisation. Preserve individual observations and record environment.
