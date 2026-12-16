@@ -1,15 +1,29 @@
-// Run only against an actual packed package. Never install an unreviewed remote artefact.
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+// Independent consumer installs the real package tarball, never a workspace alias.
+import {mkdtempSync,writeFileSync,rmSync,copyFileSync,readFileSync,readdirSync,realpathSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join,resolve} from 'node:path'
+import {join,resolve,relative,isAbsolute} from 'node:path'
 import {execFileSync} from 'node:child_process'
+import assert from 'node:assert/strict'
 const archive=process.env.CRYPTO_PACKAGE_TARBALL
 if(!archive)throw Error('CRYPTO_PACKAGE_TARBALL is required: supply the accepted local package tarball')
 const dir=mkdtempSync(join(tmpdir(),'cryptographic-consumer-'))
+const run=(program,args)=>execFileSync(program,args,{cwd:dir,stdio:'inherit',shell:process.platform==='win32'&&program==='pnpm'})
 try{
- writeFileSync(join(dir,'package.json'),JSON.stringify({private:true,type:'module',dependencies:{'@nuxt-layers/cryptographic':'file:'+resolve(archive)}}))
- execFileSync('pnpm',['install','--offline','--ignore-scripts'],{cwd:dir,stdio:'inherit',shell:process.platform==='win32'})
- writeFileSync(join(dir,'check.mjs'),`import assert from 'node:assert/strict';import * as api from '@nuxt-layers/cryptographic';assert.equal(api.CONTRACT_VERSION,1);const profile='sha256-v1';const result=await api.generateDigest({profile,ownership:'installation',context:{installation:'i',source:'s',purpose:'p',scope:'platform',resource:'r'},policy:{revision:'1',profiles:{[profile]:'create-and-read'},directKeyAllowed:false,recipientRequired:false,historicalReadAllowed:false,nonExportableRequired:false,hybridRequired:false},authority:{check:async()=>true},content:{kind:'bytes',bytes:new TextEncoder().encode('abc')}});assert.equal(result.status,'success');assert.equal(Buffer.from(result.value.bytes).toString('hex'),'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');`)
- execFileSync(process.execPath,['check.mjs'],{cwd:dir,stdio:'inherit'})
+ writeFileSync(join(dir,'package.json'),JSON.stringify({private:true,type:'module',packageManager:'pnpm@12.25.1',dependencies:{'@nuxt-layers/cryptographic':'file:'+resolve(archive)},devDependencies:{typescript:'6.0.3','@types/node':'26.6.11'}}))
+ run('pnpm',['install','--offline','--ignore-scripts'])
+ const packageRoot=realpathSync(join(dir,'node_modules','@nuxt-layers','cryptographic'))
+ const location=relative(realpathSync(dir),packageRoot)
+ assert(!location.startsWith('..')&&!isAbsolute(location),'Package must resolve within independent consumer')
+ const manifest=JSON.parse(readFileSync(join(packageRoot,'package.json'),'utf8'))
+ assert.equal(manifest.name,'@nuxt-layers/cryptographic')
+ const exported=manifest.exports
+ assert(exported&&(typeof exported==='string'||Object.keys(exported).every(k=>k==='.'||!k.startsWith('.'))),'Unexpected public subpath exports')
+ const installed=readdirSync(join(dir,'node_modules','.pnpm'))
+ assert(!installed.some(n=>/^(nuxt|vue|vue-router|nitropack|@nuxt\+|@vue\+)/.test(n)),'Unexpected framework dependency')
+ copyFileSync(new URL('./journey.ts',import.meta.url),join(dir,'journey.ts'))
+ copyFileSync(new URL('./type-contract.ts',import.meta.url),join(dir,'type-contract.ts'))
+ writeFileSync(join(dir,'tsconfig.json'),JSON.stringify({compilerOptions:{target:'ES2024',module:'NodeNext',moduleResolution:'NodeNext',strict:true,skipLibCheck:false,types:['node'],outDir:'out'},include:['journey.ts','type-contract.ts']}))
+ run('pnpm',['exec','tsc','-p','tsconfig.json'])
+ run(process.execPath,['out/journey.js'])
 }finally{rmSync(dir,{recursive:true,force:true})}
 

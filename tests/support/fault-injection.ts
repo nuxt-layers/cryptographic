@@ -32,6 +32,6 @@ export function instrument<T extends KeyProvider|StagingPort>(target:T,options:{
    return Reflect.apply(original,obj,args)
   }
  }})
- return {port,trace,counts,get injected(){return injected}}
+ return {port,trace,counts,arm(fault:Fault){options.fault=fault;counts.clear();trace.length=0;injected=0},get injected(){return injected}}
 }
 

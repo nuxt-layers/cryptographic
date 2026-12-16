@@ -7,7 +7,7 @@ import {stagingFixture} from '../fixtures/staging.js'
 import {failure,value} from '../support/assertions.js'
 import {instrument,mapping,type ProviderMethod,type StageMethod,type FaultKind} from '../support/fault-injection.js'
 type Outcome=Result<unknown>|Verification
-type Scenario={name:string;provider:KeyProvider;run:(p:KeyProvider,s?:StagingPort)=>Promise<Outcome>;cleanup:()=>Promise<void>|void;stage?:ReturnType<typeof stagingFixture>}
+type Scenario={name:string;provider:KeyProvider;observed:ReturnType<typeof instrument<KeyProvider>>;run:(p:KeyProvider,s?:StagingPort)=>Promise<Outcome>;cleanup:()=>Promise<void>|void;stage?:ReturnType<typeof stagingFixture>}
 type Method=ProviderMethod|StageMethod
 type Spec={name:string;methods:Method[];prepare:()=>Promise<Scenario>}
 const specs:Spec[]=[]
@@ -16,10 +16,10 @@ for(const mode of modes){
   const constituent=mode.protection.mode==='symmetric'?(direction==='encrypt'?['generate','wrapCms']:['unwrapCms']):mode.protection.mode==='recipient'?(direction==='encrypt'?['generate','encapsulate','wrapCms']:['decapsulate','unwrapCms']):[]
   const methods:Method[]=['capabilities','resolve',...constituent as Method[],...(direction==='encrypt'&&mode.protection.mode==='direct'?['reserve' as const]:[]),direction==='encrypt'?'encrypt':'decrypt']
   specs.push({name:direction+'-'+mode.profile,methods,prepare:async()=>{
-   const access=localAccess(),provider=await binding(mode.profile,access),req=request(mode.profile)
+   const access=localAccess(),observed=instrument(await binding(mode.profile,access)),provider=observed.port,req=request(mode.profile)
    const original=direction==='encrypt'?undefined:value(await api.encrypt({...req,provider,content:bytes(),protection:mode.protection})) as Envelope
    const snapshot=original?.wire.slice()
-   return {name:direction,provider,run:p=>direction==='encrypt'?api.encrypt({...req,provider:p,content:bytes(),protection:mode.protection}):direction==='decrypt'?api.decrypt({...req,provider:p,envelope:original!,recovery:mode.recovery}):api.migrate({source:{...req,provider:p,envelope:original!,recovery:mode.recovery},destination:{...req,provider:p,protection:mode.protection}}),cleanup(){if(original)expect(original.wire).toEqual(snapshot)}}
+   return {name:direction,provider,observed,run:p=>direction==='encrypt'?api.encrypt({...req,provider:p,content:bytes(),protection:mode.protection}):direction==='decrypt'?api.decrypt({...req,provider:p,envelope:original!,recovery:mode.recovery}):api.migrate({source:{...req,provider:p,envelope:original!,recovery:mode.recovery},destination:{...req,provider:p,protection:mode.protection}}),cleanup(){if(original)expect(original.wire).toEqual(snapshot)}}
   }})
  }
 }
@@ -27,7 +27,7 @@ for(const name of ['generateTemporaryDataKey','encapsulate','decapsulate','wrap'
  const methodMap:Record<typeof name,ProviderMethod[]>={generateTemporaryDataKey:['capabilities','generate'],encapsulate:['capabilities','resolve','encapsulate'],decapsulate:['capabilities','resolve','decapsulate'],wrap:['capabilities','resolve','reserve','wrapCose'],unwrap:['capabilities','resolve','unwrapCose'],releaseTemporaryHandle:['release'],sign:['capabilities','resolve','sign'],verify:['capabilities','resolve','verify'],validateProfile:['capabilities']}
  specs.push({name,methods:methodMap[name],prepare:async()=>{
   const profile=name==='encapsulate'||name==='decapsulate'?profiles[4]:name==='sign'||name==='verify'?profiles[6]:profiles[5]
-  const provider=await binding(profile),req=request(profile),handles:TemporaryHandle[]=[]
+  const observed=instrument(await binding(profile)),provider=observed.port,req=request(profile),handles:TemporaryHandle[]=[]
   const track=(h:TemporaryHandle)=>{handles.push(h);return h}
   const wrapping={kind:'durable',key:key('w','wrapping')} as const,content={kind:'message',bytes:abc()} as const
   let data:TemporaryHandle|undefined,wrapped:WrappedKey|undefined,encapsulation:Awaited<ReturnType<typeof api.encapsulate>>|undefined,signature:Signature|undefined
@@ -49,7 +49,7 @@ for(const name of ['generateTemporaryDataKey','encapsulate','decapsulate','wrap'
     case 'validateProfile':return api.validateProfile({...input,operation:'wrap'})
    }
   }
-  return {name,provider,run,async cleanup(){for(const handle of handles)await api.releaseTemporaryHandle({...req,provider,handle})}}
+  return {name,provider,observed,run,async cleanup(){for(const handle of handles)await api.releaseTemporaryHandle({...req,provider,handle})}}
  }})
 }
 // These are contract-permitted facts, not a Cartesian product of impossible negative-auth/cleanup facts.
@@ -65,7 +65,7 @@ function applicable(method:Method):FaultKind[]{
 for(const spec of specs)for(const method of spec.methods)for(const kind of applicable(method)){
  it('S06 '+spec.name+'.'+method+'.'+kind,async()=>{
   const s=await spec.prepare()
-  const observed=instrument(s.provider,{fault:{method,kind}})
+  const observed=s.observed;observed.arm({method,kind})
   try{
    const result=await s.run(observed.port)
    expect(observed.injected).toBe(1)
@@ -73,7 +73,7 @@ for(const spec of specs)for(const method of spec.methods)for(const kind of appli
    else{
     const code=kind==='throws'||kind==='rejects'||kind==='contradiction'?'INTERNAL_FAILURE':mapping[kind]
     // Required disposal failures are cleanup failures even when provider is unavailable.
-    const actual=failure(result,method==='release'&&kind==='unavailable'?'CLEANUP_UNCONFIRMED':code)
+    const actual=failure(result,method==='release'&&kind==='uncertain'?'CLEANUP_UNCONFIRMED':code)
     expect(JSON.stringify(actual)).not.toContain('SYNTHETIC-PRIVATE-DIAGNOSTIC')
    }
   }finally{await s.cleanup()}

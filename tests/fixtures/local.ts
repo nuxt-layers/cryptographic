@@ -1,4 +1,4 @@
-import { createSecretKey, generateKeyPairSync, randomBytes } from 'node:crypto'
+import { createSecretKey, generateKeyPairSync, randomBytes, type KeyObject } from 'node:crypto'
 import { createInProcessBinding } from '@nuxt-layers/cryptographic'
 import type { LocalKeyAccess, KeyRef, PortResult, KeyProvider, Request } from '@nuxt-layers/cryptographic'
 import { request } from './requests.js'
@@ -6,7 +6,7 @@ import { value } from '../support/assertions.js'
 const ok = <T>(value:T):PortResult<T>=>({status:'success',value})
 export function localAccess():LocalKeyAccess {
   const symmetric = new Map<string,object>([['k',createSecretKey(Uint8Array.from({length:32},(_,i)=>i+32))],['d',createSecretKey(Uint8Array.from({length:32},(_,i)=>i+64))],['w',createSecretKey(Uint8Array.from({length:32},(_,i)=>i+128))]])
-  const pairs = new Map<string,ReturnType<typeof generateKeyPairSync>>()
+  const pairs = new Map<string,{publicKey:KeyObject,privateKey:KeyObject}>()
   let serial=0
   const noncePrefix=randomBytes(8)
   return {namespace:'n', async resolve(_call,ref:KeyRef) {

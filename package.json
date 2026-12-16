@@ -18,7 +18,8 @@
     "test:provider": "vitest run --project provider",
     "test:performance": "vitest run --project performance",
     "test:coverage": "vitest run --project contract --project functional --project known-answer --project security --coverage",
-    "test": "vitest run --project contract --project functional --project known-answer --project security"
+    "test": "vitest run --project contract --project functional --project known-answer --project security",
+    "test:memory": "node tests/performance/memory-evidence.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

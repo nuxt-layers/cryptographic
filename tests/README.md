@@ -1,12 +1,37 @@
 # Test-first Cryptographic suite
 
-This is an executable test-first contribution, not evidence of passing tests. The target package does not yet have a public implementation, compiled exports, or lockfile. Imports intentionally use the package root. Implement the accepted package and configure its real self-reference/export map before execution; no mock module or declaration substitute is provided. The package manifest is a private development harness pending implementation and approved package packaging. Candidate Vitest packages follow the owner-approved decision record; the accepted toolchain.json remains unchanged until ADR-0013 compatibility acceptance and synchronisation. No dependency installation, lockfile generation, test, build, benchmark or CI execution was performed.
+This is a test-first contribution against contract 1, not passing evidence. Imports intentionally use the actual root package. No production package, compiled exports or lockfile exists at this revision; configure the real self-reference/export map during implementation. Candidate Vitest tooling follows the approved decision record; the accepted toolchain.json remains unchanged pending ADR-0013 compatibility and synchronisation. No installation, lockfile generation, tests, build, benchmark, fixture reproduction or CI run was performed.
 
-Run only after explicit authorisation, toolchain acceptance, package exports and real fixture availability. See root scripts. For known-answer tests, reproduce the documentation fixture writer in an isolated directory, compare expected-wire.json, and set CRYPTO_REFERENCE_FIXTURES to that directory. For independent consumer checks supply CRYPTO_PACKAGE_TARBALL, an actual local tarball with its dependencies available offline. Use synthetic data only. The staging and local access fixtures are test-owned facilities, not durable providers; their guarantees do not establish production custody or storage acceptance. The fixture reservation counter is isolated per fixture and is not a durable reservation implementation. Browser tests run actual Playwright engines. Performance tests are separate, never instrument them for coverage.
+## Run only after explicit authorisation
 
-## Traceability and outstanding evidence
+Use the accepted toolchain and actual package. The independent browser primitive @noble/post-quantum 0.7.1 is a **development-only candidate** for public ML-DSA verification; review exact published package provenance, compatibility and licence before installing. It is not a runtime dependency choice or accepted shared baseline. The browser test exercises the documented KeyProvider with real primitive verification; separately establish the selected actual browser binding and packaged browser compatibility. Never ship test fixtures or private material in a browser bundle.
 
-The authoritative matrix is docs/acceptance-tests.md. Executable case labels refer to its IDs. This contribution covers root definitions, digest, local protection modes, migration, constituent key operations, signatures, failure mapping, selected limits, browser digest, wire-fixture decoding, consumer smoke and local performance. It is not yet exhaustive: external primitive ACVP/CAVP runs and full independent bidirectional wire interoperability, schema validation against the published Error Normalisation contract, browser public verification, all provider/staging failure permutations, deterministic expiry/deadline/cleanup races, full context and wire mutation corpus, durable reservation/provider restart, clean independent consumer compile/full operations, full stream and local performance/memory measurements, source-specific unit tests and security review remain outstanding. Additional selected remote provider fixtures depend on actual selected public port implementations. No required evidence may be counted as passed by an absent fixture or unrun test. Keep all unmet clauses visible; do not lower coverage or accept a substitute production implementation.
+Prepare isolated synthetic reference fixtures in an empty directory (requires the reference environment documented in docs/reference-vectors/README.md):
+```powershell
+python tests/fixtures/prepare-reference.py <empty-output-directory>
+$env:CRYPTO_REFERENCE_FIXTURES = '<absolute-output-directory>'
+$env:CRYPTO_REFERENCE_PYTHON = 'python'
+pnpm run test:known-answer
+pnpm run test:security
+pnpm run test:browser
+```
+The preparer reproduces and checks original wire commitments, creates matching synthetic ML-KEM and ML-DSA keys and emits public-only browser JSON. The independent reader processes actual package-generated wires, not expected ciphertext manufactured by the subject. For randomised data keys, independently compare recovered synthetic key material from durable and derived wraps. Do not use fixture keys, seeds or parsers in production. No whole-CMS parser workaround weakens the RFC representation.
 
-No G2/G3/G4 acceptance is claimed.
+For the independent consumer supply CRYPTO_PACKAGE_TARBALL, a real local archive with dependencies available offline. The consumer creates a clean temp install, compiles independent examples with pinned TypeScript, executes all 19 root operations and performs fresh-process recovery. It does not import package implementation or use workspace aliases.
+```powershell
+$env:CRYPTO_PACKAGE_TARBALL = '<absolute-local-tarball>'
+pnpm run test:consumer
+```
 
+For performance supply CRYPTO_PERFORMANCE_OUTPUT (isolated results directory) and CRYPTO_SUBJECT_REVISION (actual tested commit); run dedicated performance project with no coverage or unrelated parallel workloads. File-backed staging is isolated test-owned storage, not production custody evidence. Latency uses 30 batches of four measured calls after warm-up; stream throughput uses three batches of four. Full-stream migration matrix, encrypt/decrypt and verification workloads use 64 MiB payloads and complete finalisation. Preserve individual observations and record environment.
+```powershell
+$env:CRYPTO_PERFORMANCE_OUTPUT = '<absolute-results-directory>'
+$env:CRYPTO_SUBJECT_REVISION = '<commit>'
+pnpm run test:performance
+```
+Memory evidence cannot be obtained from whole-process RSS or mock buffers. During implementation select a justified per-invocation allocation-accounting or instrumentation method, including library-owned concurrent buffers and excluding only caller-owned input/output/staging. Record twelve peak observations per workload, exact subject revision, runtime, instrumentation and trace references, review evidence under S12. The executable memory-evidence gate validates report shape and numeric bounds only; it is not an allocator measurement or proof of review.
+```powershell
+$env:CRYPTO_MEMORY_EVIDENCE = '<actual-reviewed-json>'
+pnpm run test:memory
+```
+See tests/traceability.md for remaining acceptance evidence and uncovered details. Do not mark required absent fixtures as passed, use a substitute production package, or lower requirements. No G2/G3/G4 acceptance is claimed.
