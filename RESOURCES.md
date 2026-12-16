@@ -36,3 +36,7 @@
 - [Node cryptography](https://nodejs.org/api/crypto.html), [Web Cryptography API](https://www.w3.org/TR/WebCryptoAPI/): candidate runtime facilities, not evidence of support for every profile.
 
 References to standards do not establish certification, interoperability or operational assurance. Exact selected profile definitions and independent vectors require review before G2.
+
+- [RFC 7516](https://www.rfc-editor.org/rfc/rfc7516.html), [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518.html): JWE and algorithms.
+- [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785.html): canonical JSON; [RFC 5869](https://www.rfc-editor.org/rfc/rfc5869.html): HKDF.
+- [NIST ACVP sample vectors](https://github.com/usnistgov/ACVP-Server/tree/master/gen-val/json-files): independently sourced primitive reference fixtures.

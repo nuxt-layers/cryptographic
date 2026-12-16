@@ -1,6 +1,6 @@
 # Cryptographic public contract
 
-**Contract version:** 1. **Package:** `@nuxt-layers/cryptographic`. **Target package version:** 0.0.0 (unreleased). **Status:** target specification; no implementation or accepted package exists. The following signatures are the target root export surface, not a claim of available runtime exports. Profile wire specifications marked pending are not interoperable production contracts until resolved; do not use substitute encodings as production formats.
+**Contract version:** 1. **Package:** `@nuxt-layers/cryptographic`. **Target package version:** 0.0.0 (unreleased). **Status:** target specification; no implementation or accepted package exists. The following signatures are the target root export surface, not a claim of available runtime exports. The selected wire profiles below are proposed normative contract definitions awaiting owner and security review; no interoperability evidence or production approval is claimed.
 
 ## 1. Identity and integration
 
@@ -62,10 +62,16 @@ export interface Controls {
   readonly limits?: Partial<Limits>
   readonly signal?: AbortSignal
 }
+export interface Authority {
+  // Trusted caller-owned, not supplied by untrusted input. Revalidate before key use
+  // and before returning usable output; false, unavailable or expired means refusal.
+  check(input: { context: Context; policyRevision: string; operation: Operation; signal: AbortSignal }): Promise<boolean>
+}
 export interface Request {
   readonly profile: ProfileId
   readonly context: Context
   readonly policy: Policy
+  readonly authority: Authority
   readonly controls?: Controls
 }
 export interface KeyRequest extends Request { readonly provider: KeyProvider }
@@ -80,15 +86,15 @@ export interface Digest {
 export interface Signature {
   readonly kind: 'signature'; readonly version: 1; readonly profile: ProfileId
   readonly key: KeyRef; readonly representation: 'message' | 'digest'
-  readonly bytes: Uint8Array
+  readonly bytes: Uint8Array // complete canonical signature wire
 }
 export interface Encapsulation {
   readonly kind: 'encapsulation'; readonly version: 1; readonly profile: ProfileId
-  readonly recipient: KeyRef; readonly bytes: Uint8Array
+  readonly recipient: KeyRef; readonly context: Context; readonly bytes: Uint8Array // complete canonical encapsulation wire
 }
 export interface WrappedKey {
   readonly kind: 'wrapped-key'; readonly version: 1; readonly profile: ProfileId
-  readonly bytes: Uint8Array
+  readonly context: Context; readonly dataPurpose: string; readonly bytes: Uint8Array // complete canonical JWE
 }
 declare const handleBrand: unique symbol
 export interface TemporaryHandle { readonly [handleBrand]: never }
@@ -101,16 +107,13 @@ export type Recovery = { readonly mode: 'symmetric'; readonly wrappingKey: KeyRe
   { readonly mode: 'recipient'; readonly recipient: KeyRef } |
   { readonly mode: 'direct'; readonly dataKey: KeyRef }
 export type RecoveryMaterial =
-  { readonly mode: 'symmetric'; readonly key: KeyRef; readonly wrapped: WrappedKey } |
-  { readonly mode: 'recipient'; readonly entries: readonly {
-    readonly key: KeyRef; readonly encapsulation: Encapsulation; readonly wrapped: WrappedKey
-  }[] } | { readonly mode: 'direct'; readonly key: KeyRef }
+  { readonly mode: 'symmetric'; readonly key: KeyRef } |
+  { readonly mode: 'recipient'; readonly keys: readonly KeyRef[] } |
+  { readonly mode: 'direct'; readonly key: KeyRef }
 export interface Envelope {
   readonly kind: 'envelope'; readonly version: 1; readonly profile: ProfileId
-  readonly keyProtectionProfile: ProfileId; readonly context: Context
-  readonly recovery: RecoveryMaterial; readonly nonce: Uint8Array
-  readonly ciphertext: Uint8Array; readonly tag: Uint8Array
-  readonly parameters: Uint8Array
+  readonly context: Context; readonly recovery: RecoveryMaterial
+  readonly wire: Uint8Array
 }
 export type PublicValue = Envelope | Digest | Signature | Encapsulation | WrappedKey
 export type ValueKind = PublicValue['kind']
@@ -133,7 +136,7 @@ export interface ErrorDefinition {
   readonly messageKey: string; readonly retry: Retry
 }
 export interface ErrorFact extends ErrorDefinition {
-  readonly source: 'cryptographic'; readonly revision: '1'; readonly outcome: Outcome
+  readonly schemaVersion: 1; readonly source: 'cryptographic'; readonly revision: '1'; readonly outcome: Outcome
   readonly correlation?: string; readonly cause?: string
 }
 export interface Effect {
@@ -147,7 +150,8 @@ export interface Failure {
   readonly effects: readonly Effect[]
 }
 export type Result<T> = { readonly contractVersion: 1; readonly status: 'success'; readonly value: T } | Failure
-export type Verification = Result<'valid'> |
+export type Verification = { readonly contractVersion: 1; readonly status: 'success'; readonly value: 'valid' } |
+  (Failure & { readonly verification: 'indeterminate' }) |
   { readonly contractVersion: 1; readonly status: 'invalid'; readonly error: ErrorFact }
 export const CONTRACT_VERSION: 1
 export const LIMITS: Readonly<Limits>
@@ -206,9 +210,18 @@ export interface ProviderCapabilities {
   readonly nonExportable: boolean; readonly durableReservations: boolean
   readonly maxConcurrency: number; readonly maxCallMs: number
 }
-export interface ResolvedKey { readonly reference: KeyRef; readonly actualKeyIdentity: string; readonly access: KeyAccess }
-export interface Reservation { readonly reference: string; readonly nonce: Uint8Array }
+export interface ResolvedKey { readonly reference: KeyRef; readonly actualKeyIdentity: string; readonly wireIdentifier: Uint8Array; readonly access: KeyAccess }
+export interface Reservation { readonly reference: string; readonly nonce: Uint8Array; readonly actualKeyIdentity: string; readonly bytes: number }
 export interface ProtectedContent { readonly nonce: Uint8Array; readonly ciphertext: Uint8Array; readonly tag: Uint8Array }
+export interface ProvisionalOutput {
+  readonly session: StagingSession; readonly length: number
+  readonly nonce?: Uint8Array; readonly tag?: Uint8Array
+}
+export interface ProvisionalSink {
+  readonly session: StagingSession
+  write(offset: number, bytes: Uint8Array): Promise<PortResult<{ offset: number; length: number }>>
+}
+export interface KemOutput { readonly ciphertext: Uint8Array; readonly handle: TemporaryHandle }
 export type Reconciliation = 'confirmed' | 'absent' | 'unknown'
 export type KeyOperand = KeyAccess | TemporaryHandle
 export interface KeyProvider {
@@ -217,20 +230,22 @@ export interface KeyProvider {
   resolve(call: PortCall, key: KeyRef): Promise<PortResult<ResolvedKey>>
   generate(call: PortCall): Promise<PortResult<TemporaryHandle>>
   reserve(call: PortCall, key: ResolvedKey, bytes: number): Promise<PortResult<Reservation>>
-  encapsulate(call: PortCall, recipient: KeyAccess): Promise<PortResult<{ encapsulation: Encapsulation; handle: TemporaryHandle }>>
-  decapsulate(call: PortCall, recipient: KeyAccess, value: Encapsulation): Promise<PortResult<TemporaryHandle>>
-  wrap(call: PortCall, key: TemporaryHandle, wrapping: KeyOperand): Promise<PortResult<WrappedKey>>
-  unwrap(call: PortCall, value: WrappedKey, wrapping: KeyOperand): Promise<PortResult<TemporaryHandle>>
-  encrypt(call: PortCall, key: KeyOperand, content: Content, authenticatedData: Uint8Array, reservation?: Reservation, staging?: StagingPort): Promise<PortResult<ProtectedContent | StreamResult>>
-  decrypt(call: PortCall, key: KeyOperand, content: ProtectedContent | Content, authenticatedData: Uint8Array, staging?: StagingPort): Promise<PortResult<Uint8Array | StreamResult>>
-  sign(call: PortCall, key: KeyAccess, content: SignatureInput): Promise<PortResult<Signature>>
-  verify(call: PortCall, key: KeyAccess, content: SignatureInput, signature: Signature): Promise<PortResult<'valid' | 'invalid'>>
+  encapsulate(call: PortCall, recipient: KeyAccess, ukm: Uint8Array): Promise<PortResult<KemOutput>>
+  decapsulate(call: PortCall, recipient: KeyAccess, ciphertext: Uint8Array, ukm: Uint8Array): Promise<PortResult<TemporaryHandle>>
+  wrapCms(call: PortCall, key: TemporaryHandle, wrapping: KeyOperand): Promise<PortResult<Uint8Array>>
+  unwrapCms(call: PortCall, wrapped: Uint8Array, wrapping: KeyOperand): Promise<PortResult<TemporaryHandle>>
+  wrapJwe(call: PortCall, key: TemporaryHandle, wrapping: KeyOperand, aad: Uint8Array, nonce: Uint8Array, reservation?: Reservation): Promise<PortResult<ProtectedContent>>
+  unwrapJwe(call: PortCall, wrapped: ProtectedContent, wrapping: KeyOperand, aad: Uint8Array): Promise<PortResult<TemporaryHandle>>
+  encrypt(call: PortCall, key: KeyOperand, content: Content, authenticatedData: Uint8Array, nonce: Uint8Array, reservation?: Reservation, sink?: ProvisionalSink): Promise<PortResult<ProtectedContent | ProvisionalOutput>>
+  decrypt(call: PortCall, key: KeyOperand, ciphertext: Content, nonce: Uint8Array, tag: Uint8Array, authenticatedData: Uint8Array, sink?: ProvisionalSink): Promise<PortResult<Uint8Array | ProvisionalOutput>>
+  sign(call: PortCall, key: KeyAccess, derSignedAttributes: Uint8Array): Promise<PortResult<Uint8Array>>
+  verify(call: PortCall, key: KeyAccess, derSignedAttributes: Uint8Array, signature: Uint8Array): Promise<PortResult<'valid' | 'invalid'>>
   release(call: PortCall, handle: TemporaryHandle): Promise<PortResult<true>>
   reconcile(call: PortCall, reference: string): Promise<PortResult<Reconciliation>>
 }
 export interface LocalKeyAccess {
   readonly namespace: string
-  resolve(call: PortCall, key: KeyRef): Promise<PortResult<{ actualKeyIdentity: string; key: CryptoKey }>>
+  resolve(call: PortCall, key: KeyRef): Promise<PortResult<{ actualKeyIdentity: string; wireIdentifier: Uint8Array; key: object }>>
   reserve?(call: PortCall, actualKeyIdentity: string, bytes: number): Promise<PortResult<Reservation>>
   reconcile?(call: PortCall, reference: string): Promise<PortResult<Reconciliation>>
 }
@@ -248,13 +263,71 @@ export interface StagingPort {
 }
 ```
 
-Each port is scoped to the independently trusted request. Provider resolution must reject role, purpose, scope, actual-key identity or version mismatch. Reservations are durable and atomic for reused keys, including aliases; never reclaim uncertain or spent reservations. The in-process binding accepts trusted runtime key handles (not raw key bytes or a durable key store); unsupported runtime mechanisms refuse. Provider access and staging sessions cannot be serialised or substituted. A provider may refuse unsupported methods; it must disclose capability and limits before selection. The library owns the orchestration, including authenticated-data assembly, the complete recovery set, staging finalisation and cleanup. A stream provider's provisional reference is not evidence of library finalisation; staging access remains isolated. All calls receive a bounded remaining elapsed-time budget and cancellation. A staging read cannot expose provisional plaintext to an external consumer. Only a successful finalisation acknowledgement for the exact session, kind and length permits a consumer to read completed output; no public publication is implied.
+Each port is scoped to the independently trusted request. Provider resolution must reject role, purpose, scope, actual-key identity or version mismatch. Reservations are durable and atomic for reused keys, including aliases; never reclaim uncertain or spent reservations. The in-process binding accepts trusted runtime-native opaque key objects (not raw key bytes, SDK objects in portable values, or a durable key store); unsupported runtime mechanisms refuse. Provider access and staging sessions cannot be serialised or substituted. A provider may refuse unsupported methods; it must disclose capability and limits before selection. The library owns the orchestration, including authenticated-data assembly, the complete recovery set, staging finalisation and cleanup. A stream provider's provisional reference is not evidence of library finalisation; staging access remains isolated. All calls receive a bounded remaining elapsed-time budget and cancellation. A staging read cannot expose provisional plaintext to an external consumer. Only a successful finalisation acknowledgement for the exact session, kind and length permits a consumer to read completed output; no public publication is implied.
 
-### Profile identifiers and encoding status
+### Provider interoperability refinements
+
+PortCall carries the exact profile and trusted authority. Provider capabilities must identify supported profile/operation pairs, not imply a Cartesian product; each resolved key must match algorithm, role, namespace, scope and current eligibility. Provider-issued handles are opaque object identities, with runtime registration and provenance checking; TypeScript branding is not security or an obstacle to independent provider implementations (providers may assert the brand only at their own issuance boundary). LocalKeyAccess may supply a runtime-native key object only through a recognised local binding; the binding validates runtime type and operations. For CMS internal wrapping, provider methods are private-to-the-library supplied-port operations, not exported public constituent calls. For standalone wrapping, use the specified JWE binding. A supplied provider must enforce selected nonce allocation, scope, expiry and actual key use. The library supplies fresh nonce from reviewed OS-backed entropy for single-use keys, or the exact confirmed reserved nonce for reused keys; the provider rejects conflicting values. The provider never receives the full StagingPort in encryption/decryption; it receives only a provisional sink capability. It must return the same session, length, nonce/tag as appropriate, with no finalisation or publication. The library checks all acknowledgements, constructs complete portable wire bytes, rechecks authority and finalises or invalidates. For CMS/JWE whole-message decryption the tag and nonce are known from parsed bounded input before provider call; for a single-use stream stage encoded input first when necessary. Provider writes are restricted to ordered bounded bytes. A provider may read its supplied source only once. Cleanup must invalidate provisional material even if the operation signal is cancelled, under a separate bounded cleanup budget, never authorising new protection work.
+
+### Normative initial profile definitions (proposed for owner acceptance)
+
+The following selects concrete standard formats under ADR-0020. No new primitive, KEM combiner, key exchange or cipher is defined. Application-specific metadata uses the standard extensibility of CMS attributes and JWE protected headers. These definitions are proposed contract choices, not evidence of external cryptographic review, interoperability or an implemented package. Mandatory hybrid protection is refused by these initial non-hybrid profiles; a hybrid profile may be added only after review of a standard interoperable mechanism. No other profiles or encoding aliases are initially supported.
+
+| Profile ID | Operations and canonical format | Algorithms |
+|---|---|---|
+| sha256-v1 | generateDigest, verifyDigest; sha256-hex | SHA-256 |
+| cms-a256gcm-kek-v1 | symmetric encrypt/decrypt/migrate; cms-der | AES-256-GCM, AES-256-KW |
+| cms-a256gcm-mlkem768-v1 | recipient encrypt/decrypt/migrate; cms-der | ML-KEM-768, HKDF-SHA-256, AES-256-KW, AES-256-GCM |
+| jwe-a256gcm-direct-v1 | direct encrypt/decrypt/migrate; jwe-compact | dir, A256GCM |
+| mlkem768-kek-v1 | encapsulate/decapsulate; jcs | ML-KEM-768, HKDF-SHA-256 |
+| jwe-a256gcm-wrap-v1 | wrap/unwrap; jwe-compact | dir, A256GCM |
+| cms-mldsa65-v1 | sign/verify; cms-der | ML-DSA-65 pure, SHA-512 |
+
+Generate temporary data keys under the selected envelope or wrapping profile; release under the issuing profile. Validate/discover/encode/decode apply to the corresponding supported value kinds. Migration validates both profiles separately; initial modes always re-encrypt rather than rewrap because recovery metadata is authenticated with the content. No alias, algorithm selection from untrusted metadata, or direct-mode fallback. Profile discovery distinguishes support from eligibility. For every operation the supplied policy must permit the exact profile and its mandatory constituent mechanisms; an envelope profile authorises its fixed constituent sequence, not arbitrary independent constituent calls.
+
+#### Canonical metadata (all keyed profiles)
+
+Use UTF-8 RFC 8785 JCS for application metadata. Reject duplicate JSON keys, unknown fields, noncanonical bytes, BOM, trailing bytes, invalid UTF-8, invalid identifiers, invalid base64url or excessive input before expensive work. Binary fields use RFC 4648 base64url without padding; require exact round-trip spelling. Only the fields listed below are permitted; absent optional fields are omitted, never null. No numeric fields except literal version 1. No Unicode conversion. Context uses exactly the Context field names from the typed contract; additionalContext is a base64url string when present, empty distinct from omitted. Scope and ownership checks apply before encoding. Canonical context length (including field names and encoding) is at most 16 KiB. A durable key locator is the object {"namespace":string,"id":string,"version":string,"purpose":string,"scope":Context,"family":string}; family is exactly data, wrapping, recipient or signature. Map public/private recipient roles to recipient, and signing/verification roles to signature. Resolve the operation-specific role independently; never use a portable locator to grant authority. Locators must be unique by namespace/id/version/family and actual-key identity; the provider supplies trusted identity and enforces alias safety. KeyRef scope is encoded identically to Context. Canonical locator bytes must fit 16 KiB. Expected context and key locator are constructed independently by the trusted caller; byte-compare canonical representations.
+
+For all keyed formats the binding object contains version:1, profile (exact selected ID), context (canonical context object), and kind (envelope, signature, encapsulation or wrapped-key). Additional fields are specified per format below. JCS object member ordering follows RFC 8785, not insertion order. Lists explicitly sorted below use unsigned lexicographic order of UTF-8 bytes. All protected context is visible metadata; it must contain no secrets or personal names. Example context canonical UTF-8 text (no newline): `{"installation":"i","purpose":"p","resource":"r","scope":"platform","source":"s"}`. Hex: `7b22696e7374616c6c6174696f6e223a2269222c22707572706f7365223a2270222c227265736f75726365223a2272222c2273636f7065223a22706c6174666f726d222c22736f75726365223a2273227d`.
+
+#### CMS authenticated envelopes
+
+Use RFC 5652 ContentInfo wrapping RFC 5083 AuthEnvelopedData, RFC 5084 GCM. DER throughout, definite lengths, canonical SET OF sorting; reject BER variants, extra fields and trailing bytes. ContentInfo type 1.2.840.113549.1.9.16.1.23; AuthEnvelopedData version 0; originatorInfo and unauthAttrs absent; encrypted content type id-data (1.2.840.113549.1.7.1), encryptedContent present, including empty input. AES-256-GCM OID 2.16.840.1.101.3.4.1.46 with GCMParameters nonce exactly 12 octets and explicit icvLen INTEGER 16; mac exactly 16 octets. Fresh 32-octet CEK per encryption. AuthAttrs mandatory and exactly two attributes: content-type (1.2.840.113549.1.9.3, one id-data OID value), and application binding attribute 2.25.143892597981495862445474874584502378963 (one OCTET STRING containing JCS binding bytes). This UUID-derived OID is reserved by this proposed profile for Nuxt Layers metadata, not an IANA algorithm identifier. GCM AAD is DER AuthAttributes with universal SET OF tag (RFC 5083), not the implicit context tag. Authenticate the entire content and metadata before release.
+
+Binding object adds mode (symmetric or recipient), keys (array of canonical locators, sorted by canonical locator bytes), and recipients (base64url of the exact DER RecipientInfos SET OF, including tag and length). Require the recipients value to equal actual DER bytes, not just the selected entry. Key locator entries must bijectively correspond to recipient entries; reject duplicate, omitted, substituted or additional recipients. The expected recovery selection must match one locator and its independently resolved provider identifier. Other entries are authenticated but grant no authority. This binds all recovery data, not just the chosen entry. No unauthenticated recovery path is allowed.
+
+Symmetric mode: exactly one KEKRecipientInfo (RFC 5652 version 4), KEKIdentifier keyIdentifier equal to provider's stable independently resolved opaque identifier (1–128 octets, unique within namespace); date and other absent. AES-256-KW OID 2.16.840.1.101.3.4.1.45, absent parameters, wraps the 32-octet CEK into 40 octets. No bare KW output is exposed as standalone authenticated wrapping. Provider key identifier is supplied in the resolved key contract and authenticated via the recipient set and locator mapping.
+
+Recipient mode: one OtherRecipientInfo of type id-ori-kem (1.2.840.113549.1.9.16.13.3) per locator; KEMRecipientInfo per RFC 9629/9936, version 0, rid subjectKeyIdentifier equal to the independently trusted provider public-key identifier (1–128 octets; for certificates, actual SKI), kem OID 2.16.840.1.101.3.4.4.2 absent parameters, kemct exactly 1088 octets, kdf OID 1.2.840.113549.1.9.16.3.28 absent parameters, kekLength 32, wrap OID 2.16.840.1.101.3.4.1.45 absent parameters, encryptedKey 40 octets. ukm present: JCS of {"context":Context,"key":Locator,"kind":"envelope","profile":"cms-a256gcm-mlkem768-v1","version":1}. HKDF salt empty, IKM FIPS 203 shared secret, info DER CMSORIforKEMOtherInfo as RFC 9629 specifies, output 32 octets. Apply AES-KW to the same CEK for each recipient. Use fresh encapsulation per recipient. Validate UKM against trusted context and selected locator before key use. No raw secret or derived key leaves the provider. Implicit ML-KEM rejection remains opaque; authenticated unwrap and content authentication determine success. No claim of sender identity.
+
+For both CMS envelope profiles the provider supplies protected key operations; the library owns DER recipient construction, metadata and AAD, parsing and final assembly. Resolve recipient mapping from trusted selected locator and provider identifier, never from an attacker-controlled key reference. When decoding, recover logical metadata from the binding attribute and verify its exact correspondence to wire fields. An independently specified key locator role maps to the corresponding create-side role in decoded data (wrapping or recipient-public); recovery input uses the private role where applicable.
+
+#### Direct and standalone wrapping profiles
+
+Use RFC 7516 compact JWE with RFC 7518 dir and A256GCM: five ASCII base64url segments separated by exactly four dots; encrypted-key segment empty; header canonical JCS, IV 12 octets, tag 16 octets, ciphertext length equal plaintext length. Header exactly {"alg":"dir","crit":["nl"],"enc":"A256GCM","nl":Binding}; require critical nl understanding. AAD is ASCII of the first segment; no external AAD or unprotected header, compression or alternate algorithm. Direct Binding adds mode:"direct", key:Locator. Wrap Binding adds key:Locator, dataPurpose (identifier) and recipient (Locator, present only for derived recipient wrapping). For derived wrapping, key is the recipient locator and recipient must equal it; the derived handle is bound to that locator and exact context. For durable wrapping, key is the wrapping locator, recipient absent. Wrap plaintext is exactly the 32-octet temporary data key, exclusively within authorised custody; ciphertext 32 octets. Unwrap returns a handle, never key bytes. Direct use requires explicit policy, a durable reservation for the actual data key, and no mandatory recipient/hybrid policy. Durable wrapping requires its own atomic nonce/byte reservation against the actual wrapping key. A fresh derived wrapping key may be used once, with a fresh nonce; consume its reservation even on failure. Independent wrap is JWE rather than bare AES-KW. CMS internal wrapping uses only the CMS operation with the authenticated complete envelope and is not exposed as a standalone wrapped-key value.
+
+#### Standalone ML-KEM
+
+Encapsulation is the canonical JCS object Binding plus key:recipient Locator and ciphertext:base64url of exactly 1088 octets. ukm is JCS of the same binding without ciphertext. Derive the opaque 32-octet wrapping key using RFC 9629 CMSORIforKEMOtherInfo (wrap AES-256-KW OID above, kekLength 32, ukm present), RFC 9936 HKDF-SHA-256 with empty salt. This is the standard CMS KDF with a distinct purpose/profile UKM; the resulting key is used exclusively for the standalone JWE wrapping operation under this profile, never CMS internal wrapping. Key access uses independently trusted ML-KEM-768 public/private operations. Decapsulation does not authenticate the standalone representation or disclose implicit rejection; JWE authentication establishes successful recovery. The recipient handle is single-use for wrapping, scoped to context, locator and purpose; recovery handle permits only its matching unwrap. No key material or shared secret is public.
+
+#### Detached signatures
+
+Use RFC 5652 ContentInfo id-signedData (1.2.840.113549.1.7.2) wrapping DER SignedData, version 3; digestAlgorithms exactly SHA-512 OID 2.16.840.1.101.3.4.2.3, absent parameters; encapContentInfo id-data, eContent absent; certificates and crls absent; exactly one SignerInfo version 3 with subjectKeyIdentifier equal to independently resolved trusted public-key identifier. digestAlgorithm SHA-512 as above; signatureAlgorithm ML-DSA-65 OID 2.16.840.1.101.3.4.3.18, absent parameters; signature exactly 3309 octets; unsignedAttrs absent. signedAttrs contains exactly content-type id-data, message-digest (1.2.840.113549.1.9.4, one 64-octet SHA-512 of exact message), and binding attribute 2.25.143892597981495862445474874584502378963 with JCS Binding plus key:signature Locator, representation:"message". Sign complete DER SET OF signedAttrs with universal tag, pure ML-DSA, empty ML-DSA context under RFC 9882; hedged randomness from approved entropy. No HashML-DSA or caller digest accepted by this initial profile. Verification recomputes the message digest, checks independent expected context and signer locator, then verifies pure ML-DSA signature; mismatch after structurally valid authorised check is invalid, malformed/unsupported or unavailable prerequisite indeterminate. Neither embedded identifier nor signature proves identity, time or legal trust.
+
+#### Public value encoding and decoding
+
+`encodeValue` and `decodeValue` require the exact format and profile in the table, version 1. Digest uses 64 ASCII lowercase hex as specified below. Other values carry canonical complete wire bytes in their bytes field (Envelope.wire for envelope); decoded logical metadata must match the canonical representation, never override it. CMS/JWE parsing reconstructs the visible context, mode, locator(s), representation and nonce/tag as applicable. For CMS recovery metadata the canonical wire contains internal wrapped CEKs and KEM ciphertexts; these are not standalone WrappedKey or Encapsulation values and cannot be passed to standalone APIs. Do not duplicate untrusted metadata in a serialised value. Reject inconsistent logical and wire values; encoding validates then returns an independent byte copy. For stream output the staged bytes are the exact same canonical format, not an alternative framing protocol. Stream content length is independently declared; DER lengths or JWE base64url length can be computed before output from bounded metadata and known payload length. Metadata, framing and byte counts are checked incrementally. For compact JWE, base64 expansion is wire representation overhead, not framing metadata; permit encoded output up to ceil(4/3 × (64 MiB + 1 MiB)) + 4 bytes, with decoded payload and metadata still subject to the original limits. This specific encoded-size interpretation is proposed for acceptance; no increased plaintext limit. Where whole-message verification requires staging, use isolated working storage and bounded buffers. No provider finalises or publishes consumer output. Initial format profiles have no framed variant.
+
+#### Known-answer references and required profile vectors
+
+The following published independent primitive and protocol vectors are normative acceptance inputs: NIST CAVP GCM validation vectors (AES-256, 96-bit IV, 128-bit tag); RFC 3394 §4.6 (256-bit KEK wrapping 256-bit key); RFC 5869 Appendix A.1 HKDF-SHA-256; FIPS 203 ML-KEM-768 and FIPS 204 ML-DSA-65 via NIST ACVP-Server sample vector sets; RFC 9936 Appendix C and RFC 9882 Appendix examples as protocol interoperability controls (their parameter choices need not match this restricted profile); RFC 7516 Appendix A.1/A.3 as JWE processing controls; RFC 8785 Appendix B and canonical metadata example above. The profile-specific CMS attribute, UKM, complete recipient-set binding and JWE header require additional independent full-wire vectors; these are not supplied by those standards. Before G2 acceptance, record deterministic synthetic input material, expected DER/JWE bytes, intermediate canonical metadata/AAD/UKM, and outputs from an independently implemented compatible encoder/verifier for each initial profile. Never publish real keys or permit deterministic production randomness. The reference inputs above and the acceptance test specification are not executed evidence.
+
+
+### Digest reference profile
 
 The initial fully specified digest profile is `sha256-v1`: FIPS 180-4, exact supplied octets, 32-byte digest, canonical lowercase hexadecimal interchange. `encodeValue` with format `sha256-hex`, version 1 returns exactly 64 ASCII bytes; `decodeValue` requires kind digest, profile sha256-v1, format sha256-hex, version 1, exactly 64 lowercase hex digits and reconstructs algorithm SHA-256. No prefix, whitespace, Unicode normalisation or implicit content conversion. Empty input digest: `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`; ASCII abc: `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`. These are reference vectors, not executed test evidence.
 
-The keyed profile floor is fixed below; exact interoperable keyed profile identifiers, authenticated recovery-set representation, canonical context encoding, algorithm identifiers, independent encoders and known-answer vectors require a reviewed profile definition. The candidate standards in RESOURCES.md are not by themselves complete profiles. Do not invent a bespoke composition, claim CMS compatibility from a container alone, or publish arbitrary mock encoding as a production format. Until reviewed definitions are accepted, keyed portable formats are a specific contract-readiness gap; unsupported profiles return UNSUPPORTED_PROFILE. G2 cannot complete without resolving this gap. The types define logical values, not an assertion that a particular wire representation has been accepted.
 
 ### Consumer example (target only)
 
@@ -262,6 +335,7 @@ The keyed profile floor is fixed below; exact interoperable keyed profile identi
 import { generateDigest, verifyDigest } from '@nuxt-layers/cryptographic'
 import type { Request } from '@nuxt-layers/cryptographic'
 const request: Request = {
+  authority: { check: async () => true }, // synthetic test only; real callers revalidate authority
   profile: 'sha256-v1',
   context: { installation: 'example', source: 'audit', purpose: 'commitment',
     scope: 'platform', resource: 'record-1' },
@@ -568,4 +642,6 @@ No test-only provider establishes operational custody assurance. Apply the gover
 
 ## Contract substitute and acceptance status
 
-A substitute implements the same root signatures and closed result semantics, limits, authority checks, isolation, key role/lifetime and staging transitions, cancellation, refusal, verification distinctions and uncertain effects. It must be explicitly test-only and isolated; synthetic envelopes cannot claim production wire compatibility or enter production data. Do not substitute weak algorithms or a mock provider in a production path. Verify independent consumption and profile vectors as described above; no tests or builds have been run. G2, G3 and G4 remain outstanding. Keyed interoperable profile definitions are an explicit unresolved contract detail; the complete production interface is not yet approved for independent keyed interoperability. No named peer dependency is required; Error Normalisation consumes the source-owned catalogue through its existing contract without a runtime dependency from this package.
+A substitute implements the same root signatures and closed result semantics, limits, authority checks, isolation, key role/lifetime and staging transitions, cancellation, refusal, verification distinctions and uncertain effects. It must be explicitly test-only and isolated; synthetic envelopes cannot claim production wire compatibility or enter production data. Do not substitute weak algorithms or a mock provider in a production path. Verify independent consumption and profile vectors as described above; no tests or builds have been run. G2, G3 and G4 remain outstanding. The concrete initial keyed profiles are specified above for review; independent full-wire vectors, security review and implementation evidence remain mandatory before G2. No production interoperability or complete acceptance is claimed. No named peer dependency is required; Error Normalisation consumes the source-owned catalogue through its existing contract without a runtime dependency from this package.
+
+The [acceptance test specification](docs/acceptance-tests.md) defines required reproducible evidence for G2–G4; no execution is implied.
