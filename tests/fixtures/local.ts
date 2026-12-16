@@ -1,4 +1,4 @@
-import { createSecretKey, generateKeyPairSync } from 'node:crypto'
+import { createSecretKey, generateKeyPairSync, randomBytes } from 'node:crypto'
 import { createInProcessBinding } from '@nuxt-layers/cryptographic'
 import type { LocalKeyAccess, KeyRef, PortResult, KeyProvider, Request } from '@nuxt-layers/cryptographic'
 import { request } from './requests.js'
@@ -8,6 +8,7 @@ export function localAccess():LocalKeyAccess {
   const symmetric = new Map<string,object>([['k',createSecretKey(Uint8Array.from({length:32},(_,i)=>i+32))],['d',createSecretKey(Uint8Array.from({length:32},(_,i)=>i+64))],['w',createSecretKey(Uint8Array.from({length:32},(_,i)=>i+128))]])
   const pairs = new Map<string,ReturnType<typeof generateKeyPairSync>>()
   let serial=0
+  const noncePrefix=randomBytes(8)
   return {namespace:'n', async resolve(_call,ref:KeyRef) {
     if(ref.namespace!=='n'||ref.version!=='1') return {status:'failure',reason:'missing-key'}
     let key:object|undefined
@@ -21,7 +22,7 @@ export function localAccess():LocalKeyAccess {
     if(!key)return {status:'failure',reason:'missing-key'}
     return ok({actualKeyIdentity:ref.id,wireIdentifier:new TextEncoder().encode(ref.id),key})
   }, async reserve(_call,identity,bytes) {
-    const nonce=new Uint8Array(12);new DataView(nonce.buffer).setUint32(8,++serial)
+    const nonce=new Uint8Array(12);nonce.set(noncePrefix);new DataView(nonce.buffer).setUint32(8,++serial)
     return ok({reference:'reservation-'+serial,nonce,actualKeyIdentity:identity,bytes})
   },async reconcile(){return ok('confirmed' as const)}}
 }

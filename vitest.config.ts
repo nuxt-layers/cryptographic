@@ -1,6 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { defineConfig } from 'vitest/config'
 import { playwright } from '@vitest/browser-playwright'
+const fixtureDir=process.env.CRYPTO_REFERENCE_FIXTURES
+const publicFixture=fixtureDir ? JSON.parse(readFileSync(join(fixtureDir,'browser-public.json'),'utf8')) : null
+// Only public fixture bytes enter the browser bundle.
 export default defineConfig({
+  define: { __CRYPTO_BROWSER_FIXTURE__: JSON.stringify(publicFixture) },
   test: {
     coverage: { provider: 'v8', include: ['shared/**/*.ts', 'server/**/*.ts'], exclude: ['**/*.d.ts'], thresholds: { statements: 95, lines: 95, functions: 95, branches: 90 }, reporter: ['text', 'json', 'html'] },
     projects: [
