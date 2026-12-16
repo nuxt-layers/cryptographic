@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1",
+  "name": "@nuxt-layers/cryptographic",
+  "version": "0.0.0",
+  "classification": "foundation",
+  "status": "target-contract",
+  "provides": [
+    {
+      "capability": "Cryptographic",
+      "contractVersion": "1",
+      "interfaces": [
+        "authenticated-encryption",
+        "key-envelopes",
+        "digital-signatures",
+        "cryptographic-profiles",
+        "content-digests"
+      ]
+    }
+  ],
+  "requires": [],
+  "publicExports": [
+    "."
+  ],
+  "ports": [
+    {
+      "port": "KeyProvider",
+      "optional": true,
+      "purpose": "Required for selected keyed operations; absent for direct digests."
+    },
+    {
+      "port": "StagingPort",
+      "optional": true,
+      "purpose": "Required for streaming output or protected whole-message staging."
+    }
+  ]
+}

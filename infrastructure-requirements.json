@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "artefact": "cryptographic",
+  "requirements": [
+    {
+      "id": "key-custody",
+      "kind": "key-custody",
+      "port": "KeyProvider",
+      "contract": "CONTRACT.md",
+      "compatibility": "Contract 1; selected profile, custody, key-use and reservation guarantees",
+      "optional": true,
+      "absenceBehavior": "Direct unkeyed digest operations remain available; refuse affected keyed operations.",
+      "failureBehavior": "Return qualified failure without downgrade or usable partial output."
+    },
+    {
+      "id": "protected-staging",
+      "kind": "protected-staging",
+      "port": "StagingPort",
+      "contract": "CONTRACT.md",
+      "compatibility": "Contract 1; isolated bounded sessions, exact completion and invalidation",
+      "optional": true,
+      "absenceBehavior": "Atomic byte operations remain available; refuse operations needing staging.",
+      "failureBehavior": "Prevent publication; report failure and uncertain cleanup."
+    }
+  ]
+}
