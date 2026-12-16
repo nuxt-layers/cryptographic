@@ -15,3 +15,5 @@
 - Expand the 44 acceptance cases into a traceable three-phase test specification, add seven architectural verification groups, explicit assertions and failure/limit parameterisation, Vitest harness strategy, coverage methodology and outstanding authoritative decisions. Documentation only; no executable tests or verification runs.
 
 - Record concrete proposed resolutions for all eleven test specification closure matters, including precise public-contract amendments, tooling candidate and independent acceptance evidence gates; no accepted contract or shared baseline changed.
+
+- Incorporate owner-approved Q01–Q11 public contract and test specification decisions, including schema surface, complete limits, ownership classification, admission, derived handles, failure cleanup/precedence and browser target. Preserve accepted toolchain snapshot until ADR-0013 compatibility and catalogue acceptance; no executable work performed.
