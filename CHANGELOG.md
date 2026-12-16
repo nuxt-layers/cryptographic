@@ -17,3 +17,5 @@
 - Record concrete proposed resolutions for all eleven test specification closure matters, including precise public-contract amendments, tooling candidate and independent acceptance evidence gates; no accepted contract or shared baseline changed.
 
 - Incorporate owner-approved Q01–Q11 public contract and test specification decisions, including schema surface, complete limits, ownership classification, admission, derived handles, failure cleanup/precedence and browser target. Preserve accepted toolchain snapshot until ADR-0013 compatibility and catalogue acceptance; no executable work performed.
+
+- Add first executable public-contract test suite and isolated harness; record unexecuted and outstanding acceptance coverage explicitly. No production implementation or toolchain acceptance claim.
