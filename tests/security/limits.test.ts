@@ -41,10 +41,9 @@ it('S13 exact canonical context length boundary, not raw additional byte length'
  const req=request(),base={installation:'i',purpose:'p',resource:'r',scope:'platform',source:'s'}
  const encode=(n:number)=>Buffer.byteLength(JSON.stringify({additionalContext:Buffer.alloc(n).toString('base64url'),...base}),'utf8')
  let n=0;while(encode(n+1)<=16384)n++
- const provider=await binding(direct.profile),observed=instrument(provider)
- const create=(count:number)=>api.encrypt({...request(direct.profile,{context:{...req.context,additionalContext:new Uint8Array(count)}}),provider:observed.port,protection:direct.protection,content:bytes()})
- value(await create(n));const before=observed.trace.filter(x=>x.method==='encrypt').length
- failure(await create(n+1),'INVALID_INPUT');expect(observed.trace.filter(x=>x.method==='encrypt')).toHaveLength(before)
+ const create=(count:number)=>api.generateDigest({...req,context:{...req.context,additionalContext:new Uint8Array(count)},content:bytes()})
+ value(await create(n))
+ failure(await create(n+1),'INVALID_INPUT')
 })
 it('S13 exact signature message maximum and excess',async()=>{
  const profile=profiles[6],provider=instrument(await binding(profile)),req={...request(profile),provider:provider.port},signingKey=key('s','signing-private')

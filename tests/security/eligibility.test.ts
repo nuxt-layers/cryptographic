@@ -81,9 +81,12 @@ it('S05 C08.d forged, foreign, released and wrong-purpose handles',async()=>{
  const profile=profiles[5],provider=await binding(profile),other=await binding(profile),req={...request(profile),provider},wrapping={kind:'durable',key:key('w','wrapping')} as const
  const handle=value(await api.generateTemporaryDataKey({...req,dataPurpose:'p'}))
  try{
-  for(const wrong of [({} as TemporaryHandle),JSON.parse(JSON.stringify(handle)) as TemporaryHandle]){
-   failure(await api.wrap({...req,key:wrong,wrapping,dataPurpose:'p'}))
-  }
+  failure(await api.wrap({...req,key:{} as TemporaryHandle,wrapping,dataPurpose:'p'}))
+  // An opaque capability may reject serialization entirely; otherwise its JSON
+  // representation must not restore the authority of the original object.
+  let serialised:string|undefined
+  try{serialised=JSON.stringify(handle)}catch{/* non-serializable handle is permitted */}
+  if(serialised!==undefined)failure(await api.wrap({...req,key:JSON.parse(serialised) as TemporaryHandle,wrapping,dataPurpose:'p'}))
   failure(await api.wrap({...req,provider:other,key:handle,wrapping,dataPurpose:'p'}))
   failure(await api.wrap({...req,key:handle,wrapping,dataPurpose:'other'}))
   value(await api.releaseTemporaryHandle({...req,authority:{check:async()=>false},handle}))

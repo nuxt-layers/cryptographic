@@ -17,7 +17,7 @@ pnpm run test:browser
 ```
 The preparer reproduces and checks original wire commitments, creates matching synthetic ML-KEM and ML-DSA keys and emits public-only browser JSON. The independent reader processes actual package-generated wires, not expected ciphertext manufactured by the subject. For randomised data keys, independently compare recovered synthetic key material from durable and derived wraps. Do not use fixture keys, seeds or parsers in production. No whole-CMS parser workaround weakens the RFC representation.
 
-For the independent consumer supply CRYPTO_PACKAGE_TARBALL, a real local archive with dependencies available offline. The consumer creates a clean temp install, compiles independent examples with pinned TypeScript, executes all 19 root operations and performs fresh-process recovery. It does not import package implementation or use workspace aliases.
+For the independent consumer supply CRYPTO_PACKAGE_TARBALL, a real local archive with dependencies available offline. The consumer creates a clean temp install, compiles independent examples with pinned TypeScript, executes all 19 root operations and performs fresh-process recovery for every envelope mode and each of the two synthetic recipient paths. Private fixture keys generated for this independent consumer exist only inside its temporary directory and are deleted with it. It does not import package implementation or use workspace aliases.
 ```powershell
 $env:CRYPTO_PACKAGE_TARBALL = '<absolute-local-tarball>'
 pnpm run test:consumer

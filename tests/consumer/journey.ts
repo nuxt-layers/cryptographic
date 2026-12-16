@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import {createSecretKey,generateKeyPairSync,randomBytes,type KeyObject} from 'node:crypto'
-import {writeFileSync,readFileSync} from 'node:fs'
+import {createSecretKey,generateKeyPairSync,randomBytes,createPrivateKey,createPublicKey,type KeyObject} from 'node:crypto'
+import {writeFileSync,readFileSync,existsSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import * as api from '@nuxt-layers/cryptographic'
-import type {Result,Verification,Request,KeyRef,KeyRole,LocalKeyAccess,Envelope,TemporaryHandle,KeyProvider} from '@nuxt-layers/cryptographic'
+import type {Result,Verification,Request,KeyRef,KeyRole,LocalKeyAccess,Envelope,TemporaryHandle,KeyProvider,Protection,Recovery} from '@nuxt-layers/cryptographic'
 const P=['sha256-v1','cms-a256gcm-kek-v1','cms-a256gcm-mlkem768-v1','cose-a256gcm-direct-v1','mlkem768-kek-v1','cose-a256gcm-wrap-v1','cms-mldsa65-v1'] as const
 const context={installation:'i',source:'s',purpose:'p',scope:'platform',resource:'r'} as const
 const request=(profile:string):Request=>({ownership:'installation',profile,context,policy:{revision:'1',profiles:Object.fromEntries(P.map(p=>[p,'create-and-read'])),directKeyAllowed:true,recipientRequired:false,historicalReadAllowed:true,nonExportableRequired:false,hybridRequired:false},authority:{check:async()=>true}})
@@ -26,8 +26,12 @@ const access:LocalKeyAccess={namespace:'n',
   if(ref.namespace!=='n'||ref.version!=='1')return {status:'failure',reason:'missing-key'}
   let material:KeyObject|undefined
   if(ref.id==='d'&&ref.role==='data'||ref.id==='w'&&ref.role==='wrapping')material=keys.get(ref.id)
-  else if(ref.id==='r'&&['recipient-public','recipient-private'].includes(ref.role)||ref.id==='s'&&['signing-private','verification-public'].includes(ref.role)){
-   if(!pairs.has(ref.id))pairs.set(ref.id,generateKeyPairSync(ref.id==='r'?'ml-kem-768':'ml-dsa-65'))
+  else if(['r','r1','r2'].includes(ref.id)&&['recipient-public','recipient-private'].includes(ref.role)||ref.id==='s'&&['signing-private','verification-public'].includes(ref.role)){
+   if(!pairs.has(ref.id)){
+    const file='synthetic-'+ref.id+'.pem'
+    if(existsSync(file)){const privateKey=createPrivateKey(readFileSync(file));pairs.set(ref.id,{privateKey,publicKey:createPublicKey(privateKey)})}
+    else{const pair=ref.id==='s'?generateKeyPairSync('ml-dsa-65'):generateKeyPairSync('ml-kem-768');writeFileSync(file,pair.privateKey.export({format:'pem',type:'pkcs8'}),{mode:0o600,flag:'wx'});pairs.set(ref.id,pair)}
+   }
    const pair=pairs.get(ref.id)!;material=ref.role.endsWith('public')?pair.publicKey:pair.privateKey
   }
   return material?{status:'success',value:{actualKeyIdentity:ref.id,wireIdentifier:new TextEncoder().encode(ref.id),key:material}}:{status:'failure',reason:'missing-key'}
@@ -36,7 +40,19 @@ const access:LocalKeyAccess={namespace:'n',
  async reconcile(){return {status:'success',value:'confirmed'}}
 }
 const bind=async(profile:string)=>success(await api.createInProcessBinding({access,request:request(profile)}))
-async function recover(path:string){const provider=await bind(P[3]);const decoded=success(api.decodeValue({bytes:new Uint8Array(readFileSync(path)),profile:P[3],format:'cose-encrypt0',version:1,kind:'envelope'}));assert.equal(decoded.kind,'envelope');assert.deepEqual(success(await api.decrypt({...request(P[3]),provider,envelope:decoded as Envelope,recovery:{mode:'direct',dataKey}})),message)}
+const recoveryModes:Array<{profile:string;format:string;protection:Protection;recoveries:Recovery[]}>= [
+ {profile:P[1],format:'cms-der',protection:{mode:'symmetric',wrappingKey},recoveries:[{mode:'symmetric',wrappingKey}]},
+ {profile:P[2],format:'cms-der',protection:{mode:'recipient',recipients:[key('r1','recipient-public'),key('r2','recipient-public')]},recoveries:[{mode:'recipient',recipient:key('r1','recipient-private')},{mode:'recipient',recipient:key('r2','recipient-private')}]},
+ {profile:P[3],format:'cose-encrypt0',protection:{mode:'direct',dataKey},recoveries:[{mode:'direct',dataKey}]}
+]
+async function recover(path:string,profile:string,index:number){
+ const mode=recoveryModes.find(m=>m.profile===profile);assert(mode)
+ const recovery=mode.recoveries[index];assert(recovery)
+ const provider=await bind(profile)
+ const decoded=success(api.decodeValue({bytes:new Uint8Array(readFileSync(path)),profile,format:mode.format,version:1,kind:'envelope'}))
+ assert.equal(decoded.kind,'envelope')
+ assert.deepEqual(success(await api.decrypt({...request(profile),provider,envelope:decoded as Envelope,recovery})),message)
+}
 async function main(){
  assert.equal(api.CONTRACT_VERSION,1);assert.equal(success(api.discoverProfiles()).length,7)
  assert.equal(success(await api.validateProfile({...request(P[0]),operation:'generateDigest'})).id,P[0])
@@ -50,8 +66,13 @@ async function main(){
  const wire=success(api.encodeValue({value:encrypted,format:'cose-encrypt0',version:1}))
  const decoded=envelope(success(api.decodeValue({bytes:wire,profile:P[3],format:'cose-encrypt0',kind:'envelope',version:1})))
  assert.deepEqual(success(await api.decrypt({...direct,envelope:decoded,recovery:{mode:'direct',dataKey}})),message)
- writeFileSync('synthetic-envelope.bin',wire)
- execFileSync(process.execPath,[fileURLToPath(import.meta.url),'--recover','synthetic-envelope.bin'],{stdio:'inherit'})
+ for(const mode of recoveryModes){
+  const provider=await bind(mode.profile),req={...request(mode.profile),provider}
+  const protectedValue=envelope(success(await api.encrypt({...req,content,protection:mode.protection})))
+  const bytes=success(api.encodeValue({value:protectedValue,format:mode.format,version:1}))
+  const path='synthetic-'+mode.profile+'.bin';writeFileSync(path,bytes)
+  for(let i=0;i<mode.recoveries.length;i++)execFileSync(process.execPath,[fileURLToPath(import.meta.url),'--recover',path,mode.profile,String(i)],{stdio:'inherit',timeout:60000})
+ }
  const symmetric=await bind(P[1]),migrated=success(await api.migrate({source:{...direct,envelope:decoded,recovery:{mode:'direct',dataKey}},destination:{...request(P[1]),provider:symmetric,protection:{mode:'symmetric',wrappingKey}}}))
  assert.equal(migrated.method,'reencrypt');assert.deepEqual(success(await api.decrypt({...request(P[1]),provider:symmetric,envelope:envelope(migrated.replacement),recovery:{mode:'symmetric',wrappingKey}})),message)
  const kProvider=await bind(P[4]),kem={...request(P[4]),provider:kProvider},wrap={...request(P[5]),provider:kProvider}
@@ -72,7 +93,7 @@ async function main(){
  assert.equal((await api.verify({...sigReq,content:{kind:'message',bytes:Uint8Array.of(0)},signature,key:key('s','verification-public')})).status,'invalid')
  const refused=await api.encrypt({...direct,authority:{check:async()=>false},content,protection:{mode:'direct',dataKey}})
  assert.equal(refused.status,'failure');if(refused.status==='failure')assert.equal(refused.error.inputCode,'PROTECTION_REFUSED')
- console.log('Independent consumer exercised all 19 root operations and a fresh-process recovery.')
+ console.log('Independent consumer exercised all 19 root operations and fresh-process recovery for every envelope profile and recipient path.')
 }
-if(process.argv[2]==='--recover')await recover(process.argv[3]);else await main()
+if(process.argv[2]==='--recover')await recover(process.argv[3],process.argv[4],Number(process.argv[5]));else await main()
 

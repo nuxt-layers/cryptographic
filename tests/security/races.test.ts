@@ -71,3 +71,21 @@ it('C13 no success on mismatched staging finalisation acknowledgement',async()=>
  finally{stage.clear()}
 })
 
+
+it('S07 exact tightened operation deadline before and at boundary',async()=>clock(async()=>{
+ const entered=deferred<void>(),release=deferred<void>()
+ let settled=false
+ const pending=api.generateDigest({...request(),controls:{limits:{deadlineMs:100}},content:{kind:'stream',length:1,chunks:(async function*(){entered.resolve();await release.promise;yield Uint8Array.of(1)})()}})
+ void pending.then(()=>{settled=true},()=>{settled=true})
+ try{
+  await entered.promise;await vi.advanceTimersByTimeAsync(99);expect(settled).toBe(false)
+  await vi.advanceTimersByTimeAsync(1);await vi.advanceTimersByTimeAsync(2000)
+  const result=failure(await pending,'TIMEOUT');expect(result.error.outcome).toBe('timed_out')
+ }finally{release.resolve();await vi.advanceTimersByTimeAsync(0);await Promise.allSettled([pending])}
+}))
+it('S07 accepted cancellation remains primary over later deadline',async()=>clock(async()=>{
+ const entered=deferred<void>(),release=deferred<void>(),controller=new AbortController()
+ const pending=api.generateDigest({...request(),controls:{limits:{deadlineMs:100},signal:controller.signal},content:{kind:'stream',length:1,chunks:(async function*(){entered.resolve();await release.promise;yield Uint8Array.of(1)})()}})
+ try{await entered.promise;await vi.advanceTimersByTimeAsync(99);controller.abort();await vi.advanceTimersByTimeAsync(2001);failure(await pending,'CANCELLED')}
+ finally{release.resolve();await vi.advanceTimersByTimeAsync(0);await Promise.allSettled([pending])}
+}))
