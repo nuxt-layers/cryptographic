@@ -9,3 +9,5 @@
 - Specify proposed initial CMS, COSE, ML-KEM, ML-DSA and canonical metadata profiles, refine provider/staging boundaries, and document the acceptance test matrix. Independent full-wire vectors and security review are outstanding.
 
 - Reconcile normative CMS/COSE encodings and opaque-handle semantics, bind standalone encapsulation and wrapping to exact purpose and encapsulation bytes, and add reproducible synthetic reference fixtures for all seven profiles with separate positive-control inspection evidence. External security review and artefact acceptance remain outstanding.
+
+- Clarify acceptance-test ownership boundaries: cryptographic context binding, supplied authority/constraints and provider contract enforcement are library obligations; IAM, policy evaluation, durable custody/staging and consumer-owned workflows remain external. Preserve all 44 case identifiers and security requirements.
