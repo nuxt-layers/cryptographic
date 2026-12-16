@@ -19,3 +19,5 @@
 - Incorporate owner-approved Q01–Q11 public contract and test specification decisions, including schema surface, complete limits, ownership classification, admission, derived handles, failure cleanup/precedence and browser target. Preserve accepted toolchain snapshot until ADR-0013 compatibility and catalogue acceptance; no executable work performed.
 
 - Add first executable public-contract test suite and isolated harness; record unexecuted and outstanding acceptance coverage explicitly. No production implementation or toolchain acceptance claim.
+
+- Extend PR #4 with independent bidirectional synthetic wire checks, browser public-key verification, protected-format mutation and port/race tests, clean package consumer journeys, file-backed streaming and workload/evidence harness. Record traceability and outstanding assurance; no production changes or test execution.

@@ -11,8 +11,9 @@ export function deferred<T>(){let resolve!:(v:T|PromiseLike<T>)=>void,reject!:(e
 // Proxy preserves non-enumerable and prototype methods; no dependency implementation is duplicated.
 export function instrument<T extends KeyProvider|StagingPort>(target:T,options:{fault?:Fault,hold?:{method:string;entered:ReturnType<typeof deferred<void>>;release:ReturnType<typeof deferred<void>>},trace?:Invocation[]}={}){
  const trace=options.trace??[], counts=new Map<string,number>();let injected=0
- const port=new Proxy(target,{get(obj,property,receiver){
-  const original=Reflect.get(obj,property,receiver)
+ const facade=Object.create(null) as T
+ const port=new Proxy(facade,{get(_obj,property){
+  const obj=target,original=Reflect.get(obj,property,obj)
   if(typeof original!=='function')return original
   const method=String(property)
   return (...args:unknown[])=>{
@@ -27,11 +28,11 @@ export function instrument<T extends KeyProvider|StagingPort>(target:T,options:{
     return Promise.resolve(result)
    }
    if(options.hold&&method===options.hold.method&&count===1){
-    options.hold.entered.resolve();return options.hold.release.promise.then(()=>Reflect.apply(original,obj,args))
+    const completed=Promise.resolve(Reflect.apply(original,obj,args));return completed.then(result=>{options.hold!.entered.resolve();return options.hold!.release.promise.then(()=>result)},error=>{options.hold!.entered.resolve();return options.hold!.release.promise.then(()=>{throw error})})
    }
    return Reflect.apply(original,obj,args)
   }
  }})
- return {port,trace,counts,arm(fault:Fault){options.fault=fault;counts.clear();trace.length=0;injected=0},get injected(){return injected}}
+ return {port,trace,counts,arm(fault:Fault){options.fault=fault;counts.clear();trace.length=0;injected=0},armHold(hold:NonNullable<typeof options.hold>){options.fault=undefined;options.hold=hold;counts.clear();trace.length=0;injected=0},get injected(){return injected}}
 }
 

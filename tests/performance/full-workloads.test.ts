@@ -16,7 +16,7 @@ function record(name:string,kind:string,observations:number[]){
  const dir=process.env.CRYPTO_PERFORMANCE_OUTPUT
  if(!dir)throw Error('CRYPTO_PERFORMANCE_OUTPUT is required for acceptance measurements')
  mkdirSync(dir,{recursive:true})
- appendFileSync(join(dir,'observations.jsonl'),JSON.stringify({name,kind,observations,node:process.version,os:platform()+' '+release(),cpu:cpus()[0]?.model,memory:totalmem(),revision:process.env.CRYPTO_SUBJECT_REVISION??'unrecorded',provider:'in-process',concurrency:4})+'\n')
+ appendFileSync(join(dir,'observations.jsonl'),JSON.stringify({name,kind,observations,node:process.version,os:platform()+' '+release(),cpu:cpus()[0]?.model,memory:totalmem(),revision:process.env.CRYPTO_SUBJECT_REVISION??(()=>{throw Error('CRYPTO_SUBJECT_REVISION required')})(),provider:'in-process',concurrency:4})+'\n')
 }
 async function latency(name:string,factory:()=>Promise<Work>){
  const samples:number[]=[]
@@ -35,6 +35,8 @@ async function latency(name:string,factory:()=>Promise<Work>){
 const asEnvelope=(x:unknown):Envelope=>{expect(x).toHaveProperty('kind','envelope');return x as Envelope}
 const asStream=(x:unknown):StreamResult=>{expect(x).toHaveProperty('kind','stream-result');return x as StreamResult}
 const payload=bytes(new Uint8Array(ONE).fill(97))
+it('S11 generateDigest 1 MiB',async()=>{const req=request();await latency('generateDigest',async()=>({run:async()=>value(await api.generateDigest({...req,content:payload}))}))})
+for(const mode of modes)it('S11 encrypt '+mode.profile,async()=>{const provider=await binding(mode.profile),req={...request(mode.profile),provider};await latency('encrypt-'+mode.profile,async()=>({run:async()=>value(await api.encrypt({...req,content:payload,protection:mode.protection}))}))})
 it('S11 verifyDigest 1 MiB',async()=>{const req=request(),expected=value(await api.generateDigest({...req,content:payload}));await latency('verifyDigest',async()=>({run:async()=>value(await api.verifyDigest({...req,content:payload,expected}))}))})
 for(const mode of modes)it('S11 decrypt '+mode.profile,async()=>{
  const provider=await binding(mode.profile),req={...request(mode.profile),provider}
@@ -69,6 +71,7 @@ async function throughput(name:string,factory:()=>Promise<Work>){
 }
 async function digestOf(c:Content){const h=createHash('sha256');let count=0;if(c.kind==='bytes'){h.update(c.bytes);count=c.bytes.length}else for await(const chunk of c.chunks){h.update(chunk);count+=chunk.length}return {bytes:count,hex:h.digest('hex')}}
 async function expectedLarge(){return digestOf(stream(LARGE))}
+it('S12 generateDigest 64 MiB',async()=>{const req=request();await throughput('generateDigest-stream',async()=>({run:async()=>value(await api.generateDigest({...req,content:stream(LARGE)}))}))})
 it('S12 verifyDigest 64 MiB',async()=>{const req=request(),expected=value(await api.generateDigest({...req,content:stream(LARGE)}));await throughput('verifyDigest-stream',async()=>({run:async()=>value(await api.verifyDigest({...req,content:stream(LARGE),expected}))}))})
 for(const mode of modes){
  it('S12 64 MiB '+mode.profile+' encrypt and decrypt',async()=>{

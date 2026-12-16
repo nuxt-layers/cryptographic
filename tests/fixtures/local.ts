@@ -12,8 +12,8 @@ export function localAccess():LocalKeyAccess {
   return {namespace:'n', async resolve(_call,ref:KeyRef) {
     if(ref.namespace!=='n'||ref.version!=='1') return {status:'failure',reason:'missing-key'}
     let key:object|undefined
-    if(ref.role==='data'||ref.role==='wrapping') key=symmetric.get(ref.id)
-    else if(ref.role==='recipient-public'||ref.role==='recipient-private'||ref.role==='signing-private'||ref.role==='verification-public') {
+    if(ref.role==='data'&&ref.id==='d'||ref.role==='wrapping'&&['k','w'].includes(ref.id)) key=symmetric.get(ref.id)
+    else if((ref.role==='recipient-public'||ref.role==='recipient-private')&&/^r(?:[1-9]|[12][0-9]|3[0-2])$/.test(ref.id)||(ref.role==='signing-private'||ref.role==='verification-public')&&ref.id==='s') {
       const algorithm=ref.role.startsWith('recipient')?'ml-kem-768':'ml-dsa-65'
       if(!pairs.has(ref.id)) pairs.set(ref.id,generateKeyPairSync(algorithm))
       const pair=pairs.get(ref.id)!

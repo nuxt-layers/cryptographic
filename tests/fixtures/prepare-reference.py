@@ -35,6 +35,10 @@ raw = SPKI.load(der,strict=True)['key'].native
 if len(raw) != 1952:
     raise ValueError('Wrong ML-DSA-65 public-key size')
 signature = bytes.fromhex((OUT/'cms-mldsa65-v1.wire.hex').read_text())
-(OUT/'browser-public.json').write_text(json.dumps({'wire':signature.hex(),'publicKey':raw.hex()}))
+wrong = OUT/'wrong-sign.private.pem'
+openssl('genpkey','-algorithm','ML-DSA-65','-pkeyopt','hexseed:'+(bytes([9])*32).hex(),'-out',wrong)
+wrong_raw = SPKI.load(openssl('pkey','-in',wrong,'-pubout','-outform','DER'),strict=True)['key'].native
+wrong.unlink()
+(OUT/'browser-public.json').write_text(json.dumps({'wire':signature.hex(),'publicKey':raw.hex(),'wrongPublicKey':wrong_raw.hex()}))
 print('Prepared independent synthetic fixtures; browser-public.json contains public data only.')
 

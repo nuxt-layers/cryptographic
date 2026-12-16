@@ -1,13 +1,13 @@
-import {it,expect} from 'vitest'
+import {it,expect,vi} from 'vitest'
 import * as api from '@nuxt-layers/cryptographic'
-import type {KeyProvider,StagingPort,Envelope,Result,Verification,TemporaryHandle,WrappedKey,Signature} from '@nuxt-layers/cryptographic'
+import type {KeyProvider,StagingPort,Envelope,Result,Verification,TemporaryHandle,WrappedKey,Signature,Controls} from '@nuxt-layers/cryptographic'
 import {request,modes,profiles,key,abc,bytes,stream} from '../fixtures/requests.js'
 import {binding,localAccess} from '../fixtures/local.js'
 import {stagingFixture} from '../fixtures/staging.js'
 import {failure,value} from '../support/assertions.js'
-import {instrument,mapping,type ProviderMethod,type StageMethod,type FaultKind} from '../support/fault-injection.js'
+import {instrument,mapping,deferred,type ProviderMethod,type StageMethod,type FaultKind} from '../support/fault-injection.js'
 type Outcome=Result<unknown>|Verification
-type Scenario={name:string;provider:KeyProvider;observed:ReturnType<typeof instrument<KeyProvider>>;run:(p:KeyProvider,s?:StagingPort)=>Promise<Outcome>;cleanup:()=>Promise<void>|void;stage?:ReturnType<typeof stagingFixture>}
+type Scenario={name:string;provider:KeyProvider;observed:ReturnType<typeof instrument<KeyProvider>>;run:(p:KeyProvider,controls?:Controls)=>Promise<Outcome>;cleanup:()=>Promise<void>|void;stage?:ReturnType<typeof stagingFixture>}
 type Method=ProviderMethod|StageMethod
 type Spec={name:string;methods:Method[];prepare:()=>Promise<Scenario>}
 const specs:Spec[]=[]
@@ -19,7 +19,7 @@ for(const mode of modes){
    const access=localAccess(),observed=instrument(await binding(mode.profile,access)),provider=observed.port,req=request(mode.profile)
    const original=direction==='encrypt'?undefined:value(await api.encrypt({...req,provider,content:bytes(),protection:mode.protection})) as Envelope
    const snapshot=original?.wire.slice()
-   return {name:direction,provider,observed,run:p=>direction==='encrypt'?api.encrypt({...req,provider:p,content:bytes(),protection:mode.protection}):direction==='decrypt'?api.decrypt({...req,provider:p,envelope:original!,recovery:mode.recovery}):api.migrate({source:{...req,provider:p,envelope:original!,recovery:mode.recovery},destination:{...req,provider:p,protection:mode.protection}}),cleanup(){if(original)expect(original.wire).toEqual(snapshot)}}
+   return {name:direction,provider,observed,run:(p,controls)=>direction==='encrypt'?api.encrypt({...req,controls,provider:p,content:bytes(),protection:mode.protection}):direction==='decrypt'?api.decrypt({...req,controls,provider:p,envelope:original!,recovery:mode.recovery}):api.migrate({source:{...req,provider:p,envelope:original!,recovery:mode.recovery},destination:{...req,provider:p,protection:mode.protection},controls}),cleanup(){if(original)expect(original.wire).toEqual(snapshot)}}
   }})
  }
 }
@@ -35,8 +35,8 @@ for(const name of ['generateTemporaryDataKey','encapsulate','decapsulate','wrap'
   if(name==='unwrap')wrapped=value(await api.wrap({...req,provider,key:data!,wrapping,dataPurpose:'p'}))
   if(name==='decapsulate'){encapsulation=await api.encapsulate({...req,provider,recipient:key('r1','recipient-public'),dataPurpose:'p'});track(value(encapsulation).handle)}
   if(name==='verify')signature=value(await api.sign({...req,provider,content,key:key('s','signing-private')}))
-  const run=(p:KeyProvider):Promise<Outcome>=>{
-   const input={...req,provider:p}
+  const run=(p:KeyProvider,controls?:Controls):Promise<Outcome>=>{
+   const input={...req,controls,provider:p}
    switch(name){
     case 'generateTemporaryDataKey':return api.generateTemporaryDataKey({...input,dataPurpose:'p'})
     case 'encapsulate':return api.encapsulate({...input,recipient:key('r1','recipient-public'),dataPurpose:'p'})
@@ -53,6 +53,15 @@ for(const name of ['generateTemporaryDataKey','encapsulate','decapsulate','wrap'
  }})
 }
 // These are contract-permitted facts, not a Cartesian product of impossible negative-auth/cleanup facts.
+// Separate destination provider so each injection addresses the destination phase rather than the source.
+for(const source of modes)for(const destination of modes){
+ const methods:Method[]=['capabilities','resolve',...(destination.protection.mode==='symmetric'?['generate','wrapCms'] as const:destination.protection.mode==='recipient'?['generate','encapsulate','wrapCms'] as const:['reserve'] as const),'encrypt']
+ specs.push({name:'migrate-destination-'+source.profile+'-'+destination.profile,methods,prepare:async()=>{
+  const access=localAccess(),src=await binding(source.profile,access),observed=instrument(await binding(destination.profile,access)),provider=observed.port
+  const original=value(await api.encrypt({...request(source.profile),provider:src,content:bytes(),protection:source.protection})) as Envelope,snapshot=original.wire.slice()
+  return {name:'migrate',provider,observed,run:(p,controls)=>api.migrate({source:{...request(source.profile),provider:src,envelope:original,recovery:source.recovery},destination:{...request(destination.profile),provider:p,protection:destination.protection},controls}),cleanup(){expect(original.wire).toEqual(snapshot)}}
+ }})
+}
 function applicable(method:Method):FaultKind[]{
  if(method==='release'||method==='invalidate')return ['cleanup','unavailable','uncertain','throws','rejects','contradiction']
  if(method==='reconcile')return ['unavailable','uncertain','fault','throws','rejects','contradiction']
@@ -72,7 +81,7 @@ for(const spec of specs)for(const method of spec.methods)for(const kind of appli
    if(spec.name==='verify'&&kind==='negative-authentication')expect(result.status).toBe('invalid')
    else{
     const code=kind==='throws'||kind==='rejects'||kind==='contradiction'?'INTERNAL_FAILURE':mapping[kind]
-    // Required disposal failures are cleanup failures even when provider is unavailable.
+    // Release uncertainty maps to required cleanup failure; a known unavailable provider remains unavailable.
     const actual=failure(result,method==='release'&&kind==='uncertain'?'CLEANUP_UNCONFIRMED':code)
     expect(JSON.stringify(actual)).not.toContain('SYNTHETIC-PRIVATE-DIAGNOSTIC')
    }
@@ -102,3 +111,38 @@ it('S08 primary source failure plus uncertain invalidation',async()=>{
  }finally{stage.clear()}
 })
 
+
+for(const spec of specs.filter(s=>s.name!=='releaseTemporaryHandle'))for(const method of spec.methods)for(const trigger of ['cancel','deadline'] as const){
+ it('S07 '+spec.name+'.'+method+'.'+trigger+' late response',async()=>{
+  const scenario=await spec.prepare(),controller=new AbortController(),entered=deferred<void>(),release=deferred<void>()
+  scenario.observed.armHold({method,entered,release})
+  vi.useFakeTimers({toFake:['setTimeout','clearTimeout','performance']})
+  const pending=scenario.run(scenario.provider,{signal:controller.signal})
+  try{
+   await entered.promise
+   if(trigger==='cancel')controller.abort();else await vi.advanceTimersByTimeAsync(10000)
+   await vi.advanceTimersByTimeAsync(2000)
+   const result=failure(await pending,trigger==='cancel'?'CANCELLED':'TIMEOUT'),snapshot=JSON.stringify(result),count=scenario.observed.trace.length
+   release.resolve();await vi.advanceTimersByTimeAsync(0)
+   expect(JSON.stringify(result)).toBe(snapshot)
+   expect(scenario.observed.trace.slice(count).every(call=>['release','reconcile'].includes(call.method))).toBe(true)
+  }finally{
+   release.resolve();await vi.advanceTimersByTimeAsync(32000);await Promise.allSettled([pending]);vi.useRealTimers();await scenario.cleanup()
+  }
+ })
+}
+for(const mode of modes)for(const method of ['begin','write','finalise'] as const)for(const kind of applicable(method)){
+ it('S08 decrypt '+mode.profile+'.'+method+'.'+kind,async()=>{
+  const provider=await binding(mode.profile),req={...request(mode.profile),provider},original=stagingFixture(),stage=stagingFixture()
+  const encrypted=value(await api.encrypt({...req,content:stream(9,3),protection:mode.protection,staging:original.port}))
+  if(encrypted.kind!=='stream-result')throw Error('Expected staged envelope')
+  const wire=original.completed.get(encrypted.reference)!
+  const observed=instrument(stage.port,{fault:{method,kind}})
+  try{
+   const result=await api.decrypt({...req,envelope:{kind:'stream',length:wire.length,chunks:(async function*(){yield wire})()},recovery:mode.recovery,staging:observed.port})
+   expect(observed.injected).toBe(1)
+   const code=kind==='throws'||kind==='rejects'||kind==='contradiction'?'INTERNAL_FAILURE':kind==='unavailable'?'STAGING_FAILED':mapping[kind]
+   failure(result,code);expect(stage.completed.size).toBe(0)
+  }finally{stage.clear();original.clear()}
+ })
+}

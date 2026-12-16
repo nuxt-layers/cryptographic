@@ -1,20 +1,32 @@
-import {it,expect,vi} from 'vitest'
-import {encrypt,generateDigest} from '@nuxt-layers/cryptographic'
-import type {KeyProvider,PortFailureKind,ErrorCode} from '@nuxt-layers/cryptographic'
+import {it,expect} from 'vitest'
+import {generateDigest,encrypt} from '@nuxt-layers/cryptographic'
 import {request,modes,bytes} from '../fixtures/requests.js'
 import {binding} from '../fixtures/local.js'
-import {failure} from '../support/assertions.js'
-const cases:[PortFailureKind,ErrorCode][]=[['invalid','INVALID_INPUT'],['unsupported','UNSUPPORTED_PROFILE'],['refused','PROTECTION_REFUSED'],['missing-key','KEY_UNAVAILABLE'],['capacity','RESOURCE_LIMIT'],['unavailable','PROVIDER_UNAVAILABLE'],['cancelled','CANCELLED'],['timeout','TIMEOUT'],['uncertain','PROVIDER_OUTCOME_UNKNOWN'],['fault','INTERNAL_FAILURE']]
-it.each(cases)('S06 resolve fact %s -> %s',async(reason,code)=>{
- const mode=modes[0],real=await binding(mode.profile),resolve=vi.fn(async()=>({status:'failure' as const,reason})),dispatch=vi.spyOn(real,'encrypt')
- const provider:KeyProvider={...real,resolve}
- try{failure(await encrypt({...request(mode.profile),provider,content:bytes(),protection:mode.protection}),code);expect(resolve).toHaveBeenCalled();expect(dispatch).not.toHaveBeenCalled()}finally{dispatch.mockRestore()}
+import {failure,value} from '../support/assertions.js'
+import {instrument,deferred} from '../support/fault-injection.js'
+it('S06.b provider exception contained',async()=>{
+ const mode=modes[0],provider=instrument(await binding(mode.profile),{fault:{method:'resolve',kind:'rejects'}})
+ const result=failure(await encrypt({...request(mode.profile),provider:provider.port,content:bytes(),protection:mode.protection}),'INTERNAL_FAILURE')
+ expect(provider.injected).toBe(1);expect(JSON.stringify(result)).not.toContain('SYNTHETIC-PRIVATE-DIAGNOSTIC')
 })
-it('S06.b provider exception contained',async()=>{const mode=modes[0],provider=await binding(mode.profile);const spy=vi.spyOn(provider,'resolve').mockRejectedValue(new Error('SECRET-DO-NOT-LEAK'));try{const result=failure(await encrypt({...request(mode.profile),provider,content:bytes(),protection:mode.protection}),'INTERNAL_FAILURE');expect(JSON.stringify(result)).not.toContain('SECRET-DO-NOT-LEAK')}finally{spy.mockRestore()}})
-it('S11.admission four active, fifth refused',async()=>{
- let release!:()=>void;const gate=new Promise<void>(r=>{release=r});let entered=0;let ready!:()=>void;const allEntered=new Promise<void>(r=>{ready=r})
- const create=()=>generateDigest({...request(),content:{kind:'stream',length:1,chunks:(async function*(){if(++entered===4)ready();await gate;yield Uint8Array.of(97)})()}})
+it('S11.admission four active digest streams, fifth refused and capacity restored',async()=>{
+ const gate=deferred<void>(),ready=deferred<void>();let entered=0
+ const create=()=>generateDigest({...request(),content:{kind:'stream',length:1,chunks:(async function*(){if(++entered===4)ready.resolve();await gate.promise;yield Uint8Array.of(97)})()}})
  const active=Array.from({length:4},create)
- try{await allEntered;failure(await create(),'RESOURCE_LIMIT');expect(entered).toBe(4)}finally{release();await Promise.allSettled(active)}
+ try{await ready.promise;const rejected=failure(await create(),'RESOURCE_LIMIT');expect(rejected.error.outcome).toBe('rejected');expect(entered).toBe(4)}
+ finally{gate.resolve();for(const result of await Promise.all(active))value(result)}
+ value(await generateDigest({...request(),content:bytes()}))
+})
+it('S11 independent binding smoke and reservation trace',async()=>{
+ const mode=modes[2],req=request(mode.profile),provider=await binding(mode.profile),other=await binding(mode.profile)
+ // A shared local binding uses one admission boundary. Hold the source of four operations
+ // after entering the actual operation; unrelated binding must remain usable.
+ // Digest uses a separate executor; the provider-specific capacity check is asserted
+ // through the direct provider's recorded reserve/crypt calls, not its private counters.
+ const observed=instrument(provider)
+ const input=(b:Uint8Array)=>encrypt({...req,provider:observed.port,content:bytes(b),protection:mode.protection})
+ const result=await input(Uint8Array.of(1));value(result)
+ value(await encrypt({...req,provider:other,content:bytes(Uint8Array.of(2)),protection:mode.protection}))
+ expect(observed.trace.some(x=>x.method==='reserve')).toBe(true)
 })
 

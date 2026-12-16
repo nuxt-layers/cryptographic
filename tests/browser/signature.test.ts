@@ -4,7 +4,7 @@ import {decodeValue,verify} from '@nuxt-layers/cryptographic'
 import type {KeyProvider,KeyAccess,PortResult,Signature} from '@nuxt-layers/cryptographic'
 import {request,key,abc,profiles} from '../fixtures/requests.js'
 import {value,failure,invalid,unhex,flip} from '../support/assertions.js'
-declare const __CRYPTO_BROWSER_FIXTURE__: {wire:string,publicKey:string}|null
+declare const __CRYPTO_BROWSER_FIXTURE__: {wire:string,publicKey:string,wrongPublicKey:string}|null
 // A real independent primitive; all package orchestration and CMS processing remain under test.
 function publicProvider(publicKey:Uint8Array):KeyProvider{
  const access={} as KeyAccess
@@ -25,7 +25,7 @@ it('C09 K12 C01.engines real public-only ML-DSA verification',async()=>{
  const input={...request(profiles[6]),provider:publicProvider(publicKey),content:{kind:'message',bytes:abc()} as const,key:key('s','verification-public'),signature}
  expect(value(await verify(input))).toBe('valid')
  invalid(await verify({...input,content:{kind:'message',bytes:flip(abc())}}))
- invalid(await verify({...input,provider:publicProvider(flip(publicKey,0))}))
+ invalid(await verify({...input,provider:publicProvider(unhex(__CRYPTO_BROWSER_FIXTURE__.wrongPublicKey))}))
  const malformed=await verify({...input,signature:{...signature,bytes:wire.slice(0,-1)}})
  expect(failure(malformed)).toHaveProperty('verification','indeterminate')
 })

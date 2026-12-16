@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { defineConfig } from 'vitest/config'
 import { playwright } from '@vitest/browser-playwright'
 const fixtureDir=process.env.CRYPTO_REFERENCE_FIXTURES
-const publicFixture=fixtureDir ? JSON.parse(readFileSync(join(fixtureDir,'browser-public.json'),'utf8')) : null
+const rawFixture=fixtureDir ? JSON.parse(readFileSync(join(fixtureDir,'browser-public.json'),'utf8')) : null
+const publicFixture=rawFixture ? {wire:rawFixture.wire,publicKey:rawFixture.publicKey,wrongPublicKey:rawFixture.wrongPublicKey} : null
 // Only public fixture bytes enter the browser bundle.
 export default defineConfig({
   define: { __CRYPTO_BROWSER_FIXTURE__: JSON.stringify(publicFixture) },
