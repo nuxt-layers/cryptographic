@@ -47,8 +47,9 @@ it('S07 whole-operation deadline covers a pending stream source',async()=>clock(
 }))
 it('S07.cleanup failed operation cannot wait indefinitely for invalidation',async()=>clock(async()=>{
  const mode=modes[2],provider=await binding(mode.profile),stage=stagingFixture(),entered=deferred<void>(),release=deferred<void>()
- const observed=instrument(stage.port,{hold:{method:'invalidate',entered,release}})
- const pending=api.encrypt({...request(mode.profile),provider,protection:mode.protection,content:{kind:'stream',length:3,chunks:(async function*(){yield Uint8Array.of(1);throw Error('synthetic source failure')})()},staging:observed.port})
+ const write=instrument(stage.port,{fault:{method:'write',kind:'io'}})
+ const observed=instrument(write.port,{hold:{method:'invalidate',entered,release}})
+ const pending=api.encrypt({...request(mode.profile),provider,protection:mode.protection,content:stream(9,3),staging:observed.port})
  try{
   await entered.promise
   await vi.advanceTimersByTimeAsync(2000)

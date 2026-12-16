@@ -19,10 +19,7 @@ it('S11.admission four active digest streams, fifth refused and capacity restore
 })
 it('S11 independent binding smoke and reservation trace',async()=>{
  const mode=modes[2],req=request(mode.profile),provider=await binding(mode.profile),other=await binding(mode.profile)
- // A shared local binding uses one admission boundary. Hold the source of four operations
- // after entering the actual operation; unrelated binding must remain usable.
- // Digest uses a separate executor; the provider-specific capacity check is asserted
- // through the direct provider's recorded reserve/crypt calls, not its private counters.
+ // Independent binding access is observable without inspecting private counters.
  const observed=instrument(provider)
  const input=(b:Uint8Array)=>encrypt({...req,provider:observed.port,content:bytes(b),protection:mode.protection})
  const result=await input(Uint8Array.of(1));value(result)

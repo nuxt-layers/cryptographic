@@ -114,9 +114,11 @@ it('S08 primary source failure plus uncertain invalidation',async()=>{
 
 for(const spec of specs.filter(s=>s.name!=='releaseTemporaryHandle'))for(const method of spec.methods)for(const trigger of ['cancel','deadline'] as const){
  it('S07 '+spec.name+'.'+method+'.'+trigger+' late response',async()=>{
-  const scenario=await spec.prepare(),controller=new AbortController(),entered=deferred<void>(),release=deferred<void>()
-  scenario.observed.armHold({method,entered,release})
   vi.useFakeTimers({toFake:['setTimeout','clearTimeout','performance']})
+  let scenario:Scenario
+  try{scenario=await spec.prepare()}catch(error){vi.useRealTimers();throw error}
+  const controller=new AbortController(),entered=deferred<void>(),release=deferred<void>()
+  scenario.observed.armHold({method,entered,release})
   const pending=scenario.run(scenario.provider,{signal:controller.signal})
   try{
    await entered.promise
