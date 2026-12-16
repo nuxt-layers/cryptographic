@@ -7,3 +7,5 @@
 - No package implementation, release, verified interoperability or operational acceptance exists yet.
 
 - Specify proposed initial CMS, COSE, ML-KEM, ML-DSA and canonical metadata profiles, refine provider/staging boundaries, and document the acceptance test matrix. Independent full-wire vectors and security review are outstanding.
+
+- Reconcile normative CMS/COSE encodings and opaque-handle semantics, bind standalone encapsulation and wrapping to exact purpose and encapsulation bytes, and add reproducible synthetic reference fixtures for all seven profiles with separate positive-control inspection evidence. External security review and artefact acceptance remain outstanding.

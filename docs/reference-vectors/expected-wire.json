@@ -1,0 +1,34 @@
+{
+  "sha256-v1": {
+    "bytes": 64,
+    "sha256": "dfe7a23fefeea519e9bbfdd1a6be94c4b2e4529dd6b7cbea83f9959c2621b13c"
+  },
+  "cms-a256gcm-kek-v1": {
+    "bytes": 710,
+    "sha256": "dc289af9b635ce49729904a2bd6724aec19be698dfa395f6b14389a6cc3bf078"
+  },
+  "cose-a256gcm-direct-v1": {
+    "bytes": 399,
+    "sha256": "f3cbf17ad413d3ed3c6c5030979c26f52af962118e893c02d501fe573088b244"
+  },
+  "cose-a256gcm-wrap-v1": {
+    "bytes": 436,
+    "sha256": "77206d838fcf2c361893a4786608a16d190b41efb32ec41e35a4867e6ba6bc14"
+  },
+  "cms-a256gcm-mlkem768-v1": {
+    "bytes": 7983,
+    "sha256": "ca3298d7f9f00089aaa4a068079be772cae32ae603e64230af0307bd9eb07b8b"
+  },
+  "mlkem768-kek-v1": {
+    "bytes": 1814,
+    "sha256": "54ae3e2f6346ffc4d0d3bbf10b79ef259f5db1c73e19f31e3176a953b21cd98e"
+  },
+  "derived-wrap": {
+    "bytes": 706,
+    "sha256": "8eed724ff6f467a1eeead9ba6ae51d0d69692ba210e0d6cac973a905a302175b"
+  },
+  "cms-mldsa65-v1": {
+    "bytes": 3902,
+    "sha256": "aca3f9d0558b48b1be22630909a2077d4d5bf3ad952ab805e710e75377335c35"
+  }
+}

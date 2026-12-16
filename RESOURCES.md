@@ -40,3 +40,5 @@ References to standards do not establish certification, interoperability or oper
 - [RFC 9052](https://www.rfc-editor.org/rfc/rfc9052.html), [RFC 9053](https://www.rfc-editor.org/rfc/rfc9053.html), [RFC 8949](https://www.rfc-editor.org/rfc/rfc8949.html): COSE and deterministic CBOR.
 - [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785.html): canonical JSON; [RFC 5869](https://www.rfc-editor.org/rfc/rfc5869.html): HKDF.
 - [NIST ACVP sample vectors](https://github.com/usnistgov/ACVP-Server/tree/master/gen-val/json-files): independently sourced primitive reference fixtures.
+
+- [RFC 8619](https://www.rfc-editor.org/rfc/rfc8619.html): HKDF identifiers used by CMS; [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html): canonical base64url.
