@@ -1,0 +1,35 @@
+{
+  "name": "@nuxt-layers/cryptographic",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.14.0"
+  },
+  "packageManager": "pnpm@12.25.1",
+  "scripts": {
+    "test:types": "tsc --noEmit -p tsconfig.tests.json",
+    "test:contract": "vitest run --project contract",
+    "test:functional": "vitest run --project functional",
+    "test:known-answer": "vitest run --project known-answer",
+    "test:security": "vitest run --project security",
+    "test:browser": "vitest run --project browser",
+    "test:consumer": "node tests/consumer/verify.mjs",
+    "test:provider": "vitest run --project provider",
+    "test:performance": "vitest run --project performance",
+    "test:coverage": "vitest run --project contract --project functional --project known-answer --project security --coverage",
+    "test": "vitest run --project contract --project functional --project known-answer --project security",
+    "test:memory": "node tests/performance/memory-evidence.mjs",
+    "test:consumer:browser": "node tests/consumer/verify.mjs --browser"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "@vitest/browser-playwright": "5.1.2",
+    "@vitest/coverage-v8": "5.1.2",
+    "playwright": "1.66.0",
+    "@noble/post-quantum": "0.7.1",
+    "ajv": "8.20.0"
+  }
+}

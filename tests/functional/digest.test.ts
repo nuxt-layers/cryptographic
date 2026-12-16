@@ -1,0 +1,12 @@
+import {it,expect} from 'vitest'
+import {generateDigest,verifyDigest,encodeValue,decodeValue} from '@nuxt-layers/cryptographic'
+import {createHash} from 'node:crypto'
+import {request,bytes,abc,stream} from '../fixtures/requests.js'
+import {value,failure,invalid,hex,flip} from '../support/assertions.js'
+it.each([new Uint8Array(),abc(),Uint8Array.of(0,255,128),new Uint8Array(1048576).fill(97)])('C04.a K01 exact direct digest %#',async b=>{const before=b.slice();const d=value(await generateDigest({...request(),content:bytes(b)}));expect(hex(d.bytes)).toBe(createHash('sha256').update(b).digest('hex'));expect(value(await verifyDigest({...request(),content:bytes(b),expected:d}))).toBe('valid');expect(b).toEqual(before);const encoded=value(encodeValue({value:d,format:'sha256-hex',version:1}));expect(new TextDecoder().decode(encoded)).toBe(hex(d.bytes));expect(value(decodeValue({bytes:encoded,kind:'digest',profile:'sha256-v1',format:'sha256-hex',version:1}))).toEqual(d)})
+it.each([1,257,65536])('C04.a stream chunk partition %s',async chunk=>{const d=value(await generateDigest({...request(),content:stream(8193,chunk)}));expect(hex(d.bytes)).toBe(createHash('sha256').update(new Uint8Array(8193).fill(97)).digest('hex'))})
+it('C04.b negative versus indeterminate',async()=>{const d=value(await generateDigest({...request(),content:bytes()}));invalid(await verifyDigest({...request(),content:bytes(flip(abc())),expected:d}));const result=await verifyDigest({...request(),content:bytes(),expected:{...d,bytes:new Uint8Array(31)}});expect(failure(result,'INVALID_INPUT')).toHaveProperty('verification','indeterminate')})
+it.each([1048577])('S13 direct limit %s',async length=>failure(await generateDigest({...request(),content:bytes(new Uint8Array(length))}),'INVALID_INPUT'))
+it('C04 digest context not concatenated',async()=>{const a=value(await generateDigest({...request(),content:bytes()}));const req=request();const b=value(await generateDigest({...req,context:{...req.context,resource:'other'},content:bytes()}));expect(a.bytes).toEqual(b.bytes)})
+it('K14 historical read only',async()=>{const req=request();const expected=value(await generateDigest({...req,content:bytes()}));const historical={...req,policy:{...req.policy,profiles:{...req.policy.profiles,[req.profile]:'historical-read-only' as const}}};expect(value(await verifyDigest({...historical,content:bytes(),expected}))).toBe('valid');failure(await generateDigest({...historical,content:bytes()}),'PROTECTION_REFUSED')})
+
