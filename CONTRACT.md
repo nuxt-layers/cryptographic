@@ -770,7 +770,7 @@ releaseTemporaryHandle is never refused by disposition. `validateProfile` applie
 
 | Policy flag | Refuses with PROTECTION_REFUSED |
 |---|---|
-| `directKeyAllowed: false` | Direct-mode creation and direct-mode recovery |
+| `directKeyAllowed: false` | Direct-mode creation only. Recovery of existing direct-mode content follows the disposition table |
 | `recipientRequired: true` | Creation of symmetric or direct envelopes |
 | `hybridRequired: true` | Use of any initial profile, since none is hybrid |
 | `nonExportableRequired: true` | Keyed use of a provider whose capabilities report `nonExportable: false` |
