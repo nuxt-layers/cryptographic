@@ -8,7 +8,7 @@ Work within the authorised scope; preserve unrelated work and report evidence, l
 
 ### Purpose and boundary
 
-Cryptographic is a stateless, framework-independent library for authenticated encryption, key protection, signatures and digests. Callers keep ownership of policy, authority, data and durable key custody. Entry *Conceptual design* in [RESOURCES.md](RESOURCES.md) is the design authority.
+Cryptographic is a stateless, framework-independent library for authenticated encryption, key protection, signatures and digests. Callers keep ownership of policy, authority, data and durable key custody. The package is built from two canonical records: entry *Conceptual design* in [RESOURCES.md](RESOURCES.md), for ownership and scope, and [CONTRACT.md](CONTRACT.md), for interfaces and behaviour. Existing code, tests, reference fixtures and `docs/` are evidence, not authority; correct them where they differ. Do not take behaviour from them that the two records do not state. Raise a conflict or gap in the records before building.
 
 ### Implementation responsibilities
 

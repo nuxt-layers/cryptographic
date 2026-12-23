@@ -4,6 +4,8 @@
 
 **Contract version:** 1. **Package:** `@nuxt-layers/cryptographic`. **Status:** target contract; no implementation or accepted package exists, so nothing here can yet be installed or relied on in production. The signatures below are the target root export surface. The selected wire profiles define the target; security review and implementation acceptance remain required.
 
+**Canonical records.** The package is built from two records: the approved conceptual design (entry *Conceptual design*), which governs ownership and scope, and this contract, which governs interfaces and behaviour. Existing code, tests, reference fixtures and supporting documents are evidence, not authority: where they differ from these records, correct them. Resolve a conflict or gap between the two records by changing the record, with approval, before building.
+
 External specifications named in this document are entries in [RESOURCES.md](RESOURCES.md). Sections 1–5 define the surface and behaviour, [§8](#8-observable-behaviour) the observable detail that implementations and substitutes share, [§9](#9-consumers-providers-and-obligations) the relationships and consumer obligations, and [§10](#10-compatibility-versioning-and-deprecation) compatibility.
 
 ## 1. Identity and integration
