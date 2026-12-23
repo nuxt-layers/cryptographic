@@ -1,6 +1,12 @@
 # Cryptographic public contract
 
-**Contract version:** 1. **Package:** `@nuxt-layers/cryptographic`. **Target package version:** 0.0.0 (unreleased). **Status:** target specification; no implementation or accepted package exists. The following signatures are the target root export surface, not a claim of available runtime exports. The selected wire profiles define the target contract; security review and implementation acceptance remain required. No production interoperability or production approval is claimed.
+> **Summary:** the complete public contract of `@nuxt-layers/cryptographic`: a stateless, framework-independent library for authenticated encryption, key protection, digital signatures and content digests. Consumers supply trusted context, policy, authority and, where an operation needs them, key access and protected staging. The library returns closed results and owns no durable information.
+
+**Contract version:** 1. **Package:** `@nuxt-layers/cryptographic`. **Status:** target contract; no implementation or accepted package exists, so nothing here can yet be installed or relied on in production. The signatures below are the target root export surface. The selected wire profiles define the target; security review and implementation acceptance remain required.
+
+**Canonical records.** The package is built from two records: the approved conceptual design (entry *Conceptual design*), which governs ownership and scope, and this contract, which governs interfaces and behaviour. Existing code, tests, reference fixtures and supporting documents are evidence, not authority: where they differ from these records, correct them. Resolve a conflict or gap between the two records by changing the record, with approval, before building.
+
+External specifications named in this document are entries in [RESOURCES.md](RESOURCES.md). Sections 1–5 define the surface and behaviour, [§8](#8-observable-behaviour) the observable detail that implementations and substitutes share, [§9](#9-consumers-providers-and-obligations) the relationships and consumer obligations, and [§10](#10-compatibility-versioning-and-deprecation) compatibility.
 
 ## 1. Identity and integration
 
@@ -395,6 +401,31 @@ if (digest.status === 'success') {
 
 The caller constructs its own authorised canonical commitment representation and independently obtains policy and context; this example uses synthetic inputs. In a keyed consumer, supply an authorised KeyProvider, selected reviewed profile and Protection to encrypt; persist only the complete successful Envelope, then supply independent Recovery and expected Context to decrypt in a new process. For streaming use the same operations with a declared-length single-use Content stream and isolated StagingPort. Migration accepts distinct source and destination requests and never changes the original. No consumer sequences constituent cryptographic primitives to implement the high-level operation.
 
+### Keyed use (target only)
+
+```ts
+import { createInProcessBinding, encrypt, encodeValue } from '@nuxt-layers/cryptographic'
+import type { LocalKeyAccess, Request, KeyRef } from '@nuxt-layers/cryptographic'
+
+declare const access: LocalKeyAccess   // host-owned custody
+declare const request: Request         // profile cms-a256gcm-kek-v1, trusted context and policy
+declare const wrappingKey: KeyRef      // role wrapping; purpose and scope match the context
+declare const plaintext: Uint8Array
+
+const binding = await createInProcessBinding({ access, request })
+if (binding.status === 'success') {
+  const sealed = await encrypt({ ...request, provider: binding.value,
+    content: { kind: 'bytes', bytes: plaintext }, protection: { mode: 'symmetric', wrappingKey } })
+  if (sealed.status === 'success' && sealed.value.kind === 'envelope') {
+    const stored = encodeValue({ value: sealed.value, format: 'cms-der', version: 1 })
+    // Persist stored.value on success. Later: decodeValue, then decrypt with
+    // independently supplied context and { mode: 'symmetric', wrappingKey }.
+  }
+}
+```
+
+The [acceptance test specification](docs/acceptance-tests.md) defines required reproducible evidence for G2–G4; no execution is implied.
+
 ## 2. Functional design and lifecycle
 
 **Profiles.** Each immutable profile version defines permitted operations, algorithms, parameters, key purposes, encodings, context binding and usage limits. The library publishes supported profiles and their compatibility. Creation requires a currently approved profile; historical-only profiles permit authorised reading, verification and migration, not new protection. Disabled profiles are refused. The caller supplies current policy and the library enforces its security floor; unknown eligibility or unavailable mandatory mechanisms block the operation. Use AES-256-GCM for initial authenticated encryption, appropriate hash and key derivation mechanisms, and operating-system-backed cryptographic randomness. Adopt ML-KEM (FIPS 203) for applicable post-quantum key establishment and ML-DSA (FIPS 204) for applicable long-lived signatures from initial release. Assess SLH-DSA and reviewed hybrid profiles according to risk and interoperability. Every required hybrid component must succeed. Use reviewed standardised mechanisms; no custom primitives, handshakes or silent downgrade.
@@ -403,13 +434,13 @@ For the initial release the following security floors apply in addition to profi
 
 | Protection | Initial minimum requirements |
 |---|---|
-| Authenticated encryption | AES-256-GCM ([NIST SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38/d/final)), 96-bit nonces and full 128-bit authentication tags. Reject truncation and unsupported parameter combinations. |
+| Authenticated encryption | AES-256-GCM (NIST SP 800-38D), 96-bit nonces and full 128-bit authentication tags. Reject truncation and unsupported parameter combinations. |
 | Symmetric key protection | A 256-bit wrapping key and reviewed authenticated wrapping mechanism. AES-KW under RFC 3394 is permitted only within a reviewed protection format that also authenticates the expected context and recovery metadata; independent wrap/unwrap must provide the same binding, not bare AES-KW. Distinguish data, wrapping and signing key purposes. |
-| Recipient protection | ML-KEM-768 or stronger under [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) and [SP 800-227](https://csrc.nist.gov/pubs/sp/800/227/final), with the reviewed profile's purpose-separated derivation and 256-bit wrapping protection. RFC [9629](https://www.rfc-editor.org/rfc/rfc9629.html) and [9936](https://www.rfc-editor.org/rfc/rfc9936.html) define interoperable CMS KEM recipient processing. |
-| Signatures | ML-DSA-65 or stronger under [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) for long-lived signatures; reviewed standard representations such as RFC [9882](https://www.rfc-editor.org/rfc/rfc9882.html). Use the profile-defined signing representation; no arbitrary prehash substitution. |
-| Content digests | SHA-256 under [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final); exact supplied bytes as specified below. |
+| Recipient protection | ML-KEM-768 or stronger under FIPS 203 and SP 800-227, with the reviewed profile's purpose-separated derivation and 256-bit wrapping protection. RFC 9629 and RFC 9936 define interoperable CMS KEM recipient processing. |
+| Signatures | ML-DSA-65 or stronger under FIPS 204 for long-lived signatures; reviewed standard representations such as RFC 9882. Use the profile-defined signing representation; no arbitrary prehash substitution. |
+| Content digests | SHA-256 under FIPS 180-4; exact supplied bytes as specified below. |
 
-Use reviewed standard envelope/signature formats, for example CMS AuthEnvelopedData (RFC [5083](https://www.rfc-editor.org/rfc/rfc5083.html), [5084](https://www.rfc-editor.org/rfc/rfc5084.html)) and SignedData where their selected profiles meet every binding and custody requirement. A standard container alone does not authenticate all recipient metadata: the chosen profile must authenticate the complete recovery set and expected context using its reviewed authenticated-data or signed-content mechanism. Do not add a bespoke cryptographic combiner or imply that an RFC for one mechanism defines a complete protection protocol. The library publishes the exact interoperable format, algorithm identifiers, canonical encoding and known-answer vectors in its public contract and associated versioned definitions; this is required before G2 completion. Initial whole-message profiles must support both bounded byte inputs and protected staging for streams; a distinct framed profile is optional, not a prerequisite for streaming functionality.
+Use reviewed standard envelope/signature formats, for example CMS AuthEnvelopedData (RFC 5083, RFC 5084) and SignedData where their selected profiles meet every binding and custody requirement. A standard container alone does not authenticate all recipient metadata: the chosen profile must authenticate the complete recovery set and expected context using its reviewed authenticated-data or signed-content mechanism. Do not add a bespoke cryptographic combiner or imply that an RFC for one mechanism defines a complete protection protocol. The library publishes the exact interoperable format, algorithm identifiers, canonical encoding and known-answer vectors in its public contract and associated versioned definitions; this is required before G2 completion. Initial whole-message profiles must support both bounded byte inputs and protected staging for streams; a distinct framed profile is optional, not a prerequisite for streaming functionality.
 
 Profile policy has three dispositions: create-and-read, historical-read-only and disabled. Creation includes new encryption, signing, wrapping, encapsulation and digest generation; recovery, verification and migration-source reads may use historical-only profiles when expressly permitted. Destination migration always uses a create-eligible profile. Profile discovery reports supported capabilities, not authority to use a key. Validate the intersection of the library's security floor, the caller's effective policy and the actual provider capabilities. Denial or absence wins over permission; no operation may negotiate a weaker mechanism. A policy revision is an opaque trusted identifier, not an authorisation credential. No fallback from mandatory hybrid protection or from non-exportable custody. The caller supplies a current decision for each invocation and establishes the applicable assurance and revocation requirements. The provider revalidates eligibility for each key use; an invocation must not release protected output following a known invalidation of its authority. Historical eligibility cannot reactivate a revoked key. Where the owner permits historical signature verification after key revocation, verify with the independently trusted public key and report cryptographic validity separately from trust or legal standing.
 
@@ -539,7 +570,6 @@ The public package exposes immutable versioned contract definitions, supported l
 |---|---|
 | Scope and policy | Trusted context and operation-specific eligibility decision; policy revision required for protection, recovery and verification; no policy supplied by an untrusted representation. |
 | Protection profile description | Stable ID/version, supported operation set, algorithm suite, key purpose and required custody, representation, current library security constraints, default/hard limits and interoperability. |
-
 | Operation context | Trusted authority, current policy and eligibility revision, expected context, selected profile/mode and scoped key access, as applicable. |
 | Execution controls | Published finite default limits on bytes, recipients, frames, work, concurrency, active handles, duration and provider deadlines; optional tighter caller limits and cancellation. Use elapsed time for deadlines. |
 | Content | Bounded bytes or byte stream with declared length or profile-defined bounded completion; signature input is bounded bytes or an explicitly profile-identified digest. |
@@ -580,7 +610,7 @@ Failed content or key authentication returns failure, not partial success. Decap
 
 #### Source-owned error catalogue
 
-Conform to the [Error Normalisation information model](https://github.com/nuxt-layers/architecture/blob/97a702be1950ede898bf01137b4f0e46bfb2934e/docs/libraries/error-normalisation/stateless-library-record.md#information-model) and its public contract. Cryptographic exports one immutable machine-readable catalogue with schemaVersion 1, source `cryptographic`, revision `1`. Each row defines inputCode, code, category, messageKey and retry. Both code and messageKey are `cryptographic.<lowercase-inputCode>`, preserving underscores. Optional severity, field and correction key are omitted initially. Use the canonical token and enum constraints; preserve stable meanings across revisions. Outcome belongs to the occurrence, not the catalogue. Consumers use this catalogue directly, without reconstructing definitions.
+Conform to the Error Normalisation information model (entry *Error Normalisation design*) and its public contract. Cryptographic exports one immutable machine-readable catalogue with schemaVersion 1, source `cryptographic`, revision `1`. Each row defines inputCode, code, category, messageKey and retry. Both code and messageKey are `cryptographic.<lowercase-inputCode>`, preserving underscores. Optional severity, field and correction key are omitted initially. Use the canonical token and enum constraints; preserve stable meanings across revisions. Outcome belongs to the occurrence, not the catalogue. Consumers use this catalogue directly, without reconstructing definitions.
 
 | Input code | Category | Retry | Meaning and occurrence outcome |
 |---|---|---|---|
@@ -644,7 +674,7 @@ Trusted callers establish identity, assurance, purpose, scope and current author
 
 Protect plaintext, secrets and sensitive metadata in memory and across the provider boundary. Assess side channels, timing, entropy, dependency assurance and resource-exhaustion threats. Keep sensitive material out of public client configuration, errors and diagnostics. Do not retain it beyond the operation or bounded protection session. Consumers and custodians own inventory, legal holds, erasure, compromise handling and attributable audit evidence. Safe source outcomes support that evidence without inventing commitment or invoking Logging, Audit or Observability.
 
-**Privacy and accountability.** Apply UK GDPR Articles 25 and 32 and the [ICO encryption guidance](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/security/encryption/encryption-and-data-protection/) where personal information is processed. Encryption is not anonymisation, a lawful basis or proof of compliance. The consumer owns retention, data-subject access, lawful transfer, disclosure, deletion and legal hold decisions. Destroying a key does not prove deletion of all copies; consumers and custodians reconcile backups, prior disclosure and other recovery paths. No telemetry, persistent cache or browser storage is introduced by the library itself. Where supplied staging or reservations create persistent information, their owner inventories, scopes and disposes of it under the Privacy Standard.
+**Privacy and accountability.** Apply UK GDPR Articles 25 and 32 and the ICO encryption guidance where personal information is processed. Encryption is not anonymisation, a lawful basis or proof of compliance. The consumer owns retention, data-subject access, lawful transfer, disclosure, deletion and legal hold decisions. Destroying a key does not prove deletion of all copies; consumers and custodians reconcile backups, prior disclosure and other recovery paths. No telemetry, persistent cache or browser storage is introduced by the library itself. Where supplied staging or reservations create persistent information, their owner inventories, scopes and disposes of it under the Privacy Standard.
 
 The safe diagnostic projection consists of caller-observed operation kind, profile/version, elapsed duration and known byte count, and the existing qualified result/error/effect facts including outcome, certainty and authorised opaque references when appropriate. Byte count is unknown unless independently observed or established by a complete result; never infer partial work from failure. No additional diagnostic field, observer, event or telemetry interface is required. Do not emit plaintext, digest values, signatures, ciphertext, key material, raw key identifiers, tenant details or attacker-controlled provider text as diagnostic fields. The consumer owns severity, diagnostic correlation, report metrics, attributable actor/resource evidence, required audit gating and failure handling; provider-owned administrative events remain with the custodian. No dependency on Logging, Audit, Reporting, Observability, Clock, Caching, Configuration, Message Queue, Scheduler, Workflow or IAM is introduced. No direct log or audit event vocabulary applies to the library; the source-owned operation and error facts are not proof of audit custody. A caller requiring evidence before releasing a result must enforce that condition at its own boundary.
 
@@ -658,7 +688,7 @@ Use direct package exports without Nuxt, service initialisation or library-owned
 | Key provider | Resolve stable scoped key identities, versions, roles, current eligibility and compatible operations. Provide fresh temporary data-key generation or approved derivation within the required custody boundary; wrap, unwrap, encapsulate, decapsulate, encrypt, decrypt, sign and verify as needed by the selected mode. Supply durable key resolution for later recovery, protected temporary handles, release/expiry, key-use limits and durable nonce reservation for reused keys. Preserve non-exportability and approved custody during protected key operations. Report outcomes and reconciliation information; refuse missing or incompatible guarantees. |
 | Protected stream staging | Caller-owned bounded, protected destination for provisional input/output as required; isolate it until successful whole-message finalisation, prevent premature publication, acknowledge completion or invalidate/discard incomplete work and report uncertain cleanup. Refuse affected streaming operations without conforming staging. |
 
-The library supplies a conforming in-process key-operation binding for authorised caller-supplied key access and locally generated temporary keys, without storing durable keys. Remote or non-exportable custody is supported through compatible provider operations where selected, without a mandatory remote KMS. A provider may perform only part of the workflow; the library selects and validates the complete compatible operation path without exposing protected key material or requiring consumer cryptographic composition. Never fall back to exportable keys or weaker protection. Provider calls obey authorised scope and deadlines; unavailable or uncertain operations fail safely. The library owns no provider provisioning or lifecycle. Assess environment support against the [cryptographic technology inventory](https://github.com/nuxt-layers/architecture/blob/97a702be1950ede898bf01137b4f0e46bfb2934e/docs/infrastructure/infrastructure/infrastructure-record.md#cryptographic-technology-and-implementation-candidates).
+The library supplies a conforming in-process key-operation binding for authorised caller-supplied key access and locally generated temporary keys, without storing durable keys. Remote or non-exportable custody is supported through compatible provider operations where selected, without a mandatory remote KMS. A provider may perform only part of the workflow; the library selects and validates the complete compatible operation path without exposing protected key material or requiring consumer cryptographic composition. Never fall back to exportable keys or weaker protection. Provider calls obey authorised scope and deadlines; unavailable or uncertain operations fail safely. The library owns no provider provisioning or lifecycle. Assess environment support against the cryptographic technology inventory (entry *Infrastructure technology record*).
 
 **Configuration and operation.** There are no persistent settings, environment variables or implicit configuration lookups. Per-invocation profile, policy, scope, key selection and optional tighter controls constitute the full configuration surface in §3. A binding declares compatible contract version, custody namespace, capabilities, applicable reservation support, maximum admitted concurrency and provider deadlines, before use. The library rejects missing or incompatible required values, never substitutes a test provider, and revalidates selected capabilities when their revision or status changes. The source owner obtains authorised settings and policy from their designated owners, including Configuration where applicable, and selects a new binding or invocation when effective settings change. The library's hard limits override looser settings. Scope-specific policy restrictions are intersected, not overridden by less restrictive settings. No secrets appear in configuration documents, logs or public client runtime configuration. Binding construction establishes capability compatibility only, not operational or installation readiness. No separate background health, scheduler, workflow, cache or data service is needed. The caller can inspect supported profiles and validate the selected binding before accepting protected work.
 
@@ -668,7 +698,7 @@ The initial headless acceptance target is Node 26.14.0. Initial browser acceptan
 
 The root `CONTRACT.md` and public definitions specify exact exports, supported runtimes, profiles, encodings, provider/staging signatures and guarantees, limits, the exported source-owned catalogue, error mappings, interoperability and independent consumption examples. Declare applicable selected-mode infrastructure requirements under ADR-0012 DEP-01–08; supplied runtime, custody and staging facilities do not in themselves imply a named peer artefact. No dedicated infrastructure service, persistent settings, startup, readiness service or shutdown interface is required. No discovery, search, reporting or derived information contribution applies beyond package declarations. Compatible upgrades preserve supported calls and protected formats; unsupported or unsafe profiles require controlled migration.
 
-No unresolved conceptual scope or named artefact relationship remains within this specification. Exact reviewed interoperable format representations, dependency versions and conforming provider implementations belong to implementation and acceptance; the mandatory behaviours, initial security floors, supported workloads and operating bounds are fixed here. Unsupported mandatory protection blocks the affected operation.
+No named peer artefact is a runtime dependency of this package; [§9](#9-consumers-providers-and-obligations) lists its relationships. Exact reviewed interoperable format representations, dependency versions and conforming provider implementations belong to implementation and acceptance; the mandatory behaviours, initial security floors, supported workloads and operating bounds are fixed here. Unsupported mandatory protection blocks the affected operation.
 
 ## 6. Presentation, help and internationalisation
 
@@ -694,14 +724,141 @@ Not Applicable — presentation and navigation: no user interface or rendering. 
 
 No test-only provider establishes operational custody assurance. Apply the governing production-representative and production-specific security acceptance requirements.
 
+## 8. Observable behaviour
+
+These rules apply to every implementation and substitute. They refine §§2–3 and add no operation, export or dependency.
+
+### 8.1 Profile descriptions
+
+`discoverProfiles` returns these seven descriptions with `version: 1`, `hybrid: false` and `limits` equal to `LIMITS`.
+
+| Profile ID | `format` | `algorithms` | `roles` | `nonExportableSupported` |
+|---|---|---|---|---|
+| sha256-v1 | sha256-hex | SHA-256 | none | false |
+| cms-a256gcm-kek-v1 | cms-der | AES-256-GCM, AES-256-KW | wrapping | true |
+| cms-a256gcm-mlkem768-v1 | cms-der | ML-KEM-768, HKDF-SHA-256, AES-256-KW, AES-256-GCM | recipient-public, recipient-private | true |
+| cose-a256gcm-direct-v1 | cose-encrypt0 | A256GCM | data | true |
+| mlkem768-kek-v1 | jcs | ML-KEM-768, HKDF-SHA-256 | recipient-public, recipient-private | true |
+| cose-a256gcm-wrap-v1 | cose-encrypt0 | A256GCM | wrapping | true |
+| cms-mldsa65-v1 | cms-der | ML-DSA-65, SHA-512 | signing-private, verification-public | true |
+
+`interoperability` is non-empty informative text naming the applicable standards; do not branch on it. `operations` contains exactly:
+
+| Profiles | `operations` |
+|---|---|
+| Every profile | validateProfile, encodeValue, decodeValue |
+| sha256-v1 | also generateDigest, verifyDigest |
+| The three envelope profiles | also createInProcessBinding, validateEnvelope, encrypt, decrypt, migrate |
+| The two CMS envelope profiles | also generateTemporaryDataKey, releaseTemporaryHandle |
+| mlkem768-kek-v1 | also createInProcessBinding, encapsulate, decapsulate, releaseTemporaryHandle |
+| cose-a256gcm-wrap-v1 | also createInProcessBinding, generateTemporaryDataKey, wrap, unwrap, releaseTemporaryHandle |
+| cms-mldsa65-v1 | also createInProcessBinding, sign, verify |
+
+`discoverProfiles` belongs to no profile, so filtering by it returns an empty list. Invoking an operation with a profile that does not list it returns UNSUPPORTED_PROFILE. A provider or runtime may support less; `validateProfile` reports that.
+
+### 8.2 Policy evaluation
+
+*Creation* is encrypt (including a migration destination), generateTemporaryDataKey, encapsulate, wrap, sign and generateDigest. *Reading* is validateEnvelope, decrypt (including a migration source), decapsulate, unwrap, verify and verifyDigest.
+
+| Disposition of the exact profile | Creation | Reading |
+|---|---|---|
+| create-and-read | Allowed | Allowed |
+| historical-read-only | PROTECTION_REFUSED | Allowed only when `historicalReadAllowed` is true |
+| disabled, or no entry | PROTECTION_REFUSED | PROTECTION_REFUSED |
+
+releaseTemporaryHandle is never refused by disposition. `validateProfile` applies the row for its `operation` input. encodeValue and decodeValue take no policy.
+
+| Policy flag | Refuses with PROTECTION_REFUSED |
+|---|---|
+| `directKeyAllowed: false` | Direct-mode creation only. Recovery of existing direct-mode content follows the disposition table |
+| `recipientRequired: true` | Creation of symmetric or direct envelopes |
+| `hybridRequired: true` | Use of any initial profile, since none is hybrid |
+| `nonExportableRequired: true` | Keyed use of a provider whose capabilities report `nonExportable: false` |
+
+### 8.3 Key references
+
+The required `KeyRef.role` is: symmetric protection and recovery and durable wrap or unwrap, `wrapping`; recipient protection and encapsulate, `recipient-public`; recipient recovery and decapsulate, `recipient-private`; direct protection and recovery, `data`; sign, `signing-private`; verify, `verification-public`.
+
+Before any provider call the library refuses with PROTECTION_REFUSED a reference whose role is wrong or where:
+
+- `purpose` or `scope.purpose` differs from the request `context.purpose`;
+- `scope.installation` differs from `context.installation`;
+- `scope.tenant` or `scope.group` is present and differs from the request's value.
+
+All other scope compatibility, including `source`, `resource`, `resourceVersion`, `additionalContext` and use of a platform-scoped key for tenant data, is the provider's eligibility decision. A resolved reference that differs in any field from the supplied `KeyRef` is a contradictory provider result: INTERNAL_FAILURE.
+
+### 8.4 Authority, bindings and capacity
+
+- Every asynchronous operation except releaseTemporaryHandle calls `authority.check` before protection work and again before returning usable output. `false`, a rejection or a throw is PROTECTION_REFUSED; cancellation and deadline keep their own codes. Synchronous operations never call it.
+- `operation` in `authority.check` and `PortCall` is the public operation the caller invoked. migrate calls the source authority with the source context for recovery and the destination authority with the destination context for protection, both with `migrate`.
+- A *binding* is one `KeyProvider` object; a *direct digest executor* is one loaded instance of the package. Each has its own four admission slots. A binding is not limited to the profile named in the request that constructed it: its capabilities list what the supplied access supports.
+- validateProfile for a keyed profile without `provider` is PROVIDER_UNAVAILABLE. A provider whose capabilities no longer list the profile and operation is UNSUPPORTED_PROFILE.
+
+### 8.5 Handles, effects and staged results
+
+- Releasing a handle again returns success, without dispatch, only when this binding has already confirmed its release. An expired, foreign, forged or unconfirmed handle returns PROTECTION_REFUSED, or CLEANUP_UNCONFIRMED where disposal is in doubt. Confirmation records live no longer than the handle object.
+- `Effect.facility` names the port and `Effect.operation` the `KeyProvider` or `StagingPort` method concerned, for example `reserve` or `invalidate`. `evidence-overflow` is the only other value.
+- `StreamResult.reference` is chosen by the staging owner and returned unchanged. The consumer reads completed output through its own facility using that reference; `StagingPort.read` serves the library only.
+
+## 9. Consumers, providers and obligations
+
+This package requires no other artefact at runtime. Every relationship is through its root exports or a port the host supplies.
+
+| Relationship | Provider → consumer | Interface and information | Owner and security | Failure and lifecycle |
+|---|---|---|---|---|
+| Content digests | Cryptographic → data owners | generateDigest, verifyDigest; exact bytes in, versioned digest out | Consumer owns canonical bytes, context, policy and authority | Failure or indeterminate, never a partial digest; nothing retained |
+| Envelopes and key protection | Cryptographic → data owners | encrypt, decrypt, migrate and constituent operations; content in, portable values out | Consumer owns plaintext, stored values, key selection and replay control | No partial output; consumer commits and reconciles |
+| Signatures | Cryptographic → evidence owners | sign, verify | Consumer owns signed representation and trust in the verification key | Invalid differs from indeterminate |
+| Key custody | Host or custodian → Cryptographic | `KeyProvider` or `LocalKeyAccess` (§ Supplied facility contracts) | Custodian owns keys, eligibility, reservations, rotation and recovery | Affected operations refused; unknown effects reported, never retried |
+| Protected staging | Host → Cryptographic | `StagingPort` | Staging owner owns storage, isolation and disposal | Streaming refused without it; incomplete output is never usable |
+| Error projection | Cryptographic → caller → Error Normalisation | `ERROR_CATALOGUE` (catalogue schema 1) and source facts | Cryptographic owns codes; caller authorises disclosure | No runtime dependency either way |
+
+No edge points back from a facility to Cryptographic at runtime, so implementation and installation order is free. A key custodian or staging owner that itself consumes Cryptographic must not do so inside the port serving the same call.
+
+### Consumer obligations
+
+- Supply every required `Context` field, including `resource`, and `ownership`, from trusted server-side information, never from the protected value.
+- Supply a `Policy` naming the exact profile and an `authority` reflecting a completed, current access decision. A callback that always returns true is for synthetic tests only.
+- Treat only `status: 'success'` as success, and only `success` with `value: 'valid'` as a positive verification.
+- Bound your own concurrency: a fifth simultaneous call returns RESOURCE_LIMIT; the library neither queues nor retries.
+- Persist complete portable values; never persist handles, sessions or provider objects. Release every handle you receive.
+- Reconcile `unknown` effects before reusing the affected material, and keep the keys and profiles that historical values need.
+- Record audit evidence, diagnostics and publication at your own boundary.
+
+## 10. Compatibility, versioning and deprecation
+
+- `CONTRACT_VERSION` changes only for an incompatible change to exports, signatures, results, errors or behaviour. It is independent of the package version.
+- Compatible additions include new profiles, new optional input fields and new catalogue definitions under a new catalogue `revision`. Consumers must tolerate unknown profile IDs from discovery and map an unknown error code to a generic failure.
+- A profile ID, wire format, error code meaning or schema `$id` is never reused or reinterpreted.
+- A profile is deprecated by announcing it in the changelog and the consumer's policy moving it to historical-read-only; removing read support requires a new contract version and a documented migration.
+- Contract 1 has no earlier released surface.
+
 ## Contract substitute and acceptance status
 
-A substitute implements the same root signatures and closed result semantics, limits, authority checks, isolation, key role/lifetime and staging transitions, cancellation, refusal, verification distinctions and uncertain effects. It must be explicitly test-only and isolated; synthetic envelopes cannot claim production wire compatibility or enter production data. Do not substitute weak algorithms or a mock provider in a production path. Verify independent consumption and profile vectors as described above; no tests or builds have been run. G2, G3 and G4 remain outstanding. The concrete initial keyed profiles are specified above for review; reference fixture evidence is recorded separately; security review and implementation evidence remain mandatory before G2. No production interoperability or complete acceptance is claimed. No named peer dependency is required; Error Normalisation consumes the source-owned catalogue through its existing contract without a runtime dependency from this package.
+A substitute implements the same root signatures and closed result semantics, limits, authority checks, isolation, key role/lifetime and staging transitions, cancellation, refusal, verification distinctions and uncertain effects. It must be explicitly test-only and isolated; synthetic envelopes cannot claim production wire compatibility or enter production data. Do not substitute weak algorithms or a mock provider in a production path. Verify independent consumption and profile vectors as described above. G2, G3 and G4 are not met. The concrete initial keyed profiles are specified above for review; reference fixture evidence is recorded separately; security review and implementation evidence remain mandatory before G2. No production interoperability or complete acceptance is claimed. No named peer dependency is required; Error Normalisation consumes the source-owned catalogue through its existing contract without a runtime dependency from this package.
 
-The [acceptance test specification](docs/acceptance-tests.md) defines required reproducible evidence for G2–G4; no execution is implied.
+Consumers may build a substitute before a package exists, in their own test code, typed against these declarations. It is not an export of this package. To be conformant it reproduces:
+
+| Behaviour | Substitute requirement |
+|---|---|
+| Digests | Real SHA-256 for sha256-v1, so published vectors and stored commitments agree with the production library |
+| Keyed values | Visibly synthetic bytes beginning with a zero octet, so no production parser accepts them. Content and binding facts may be held in process memory, keyed by the synthetic value; say that recovery across processes is not simulated |
+| Context and keys | Exact context, ownership and key-reference checks (§8.3); substitution or mismatch refuses |
+| Policy and authority | §8.2 and §8.4, including both authority checks |
+| Lifecycle | Handle scope, single use, 60 s expiry, 64-handle and four-call limits, release rules, stage finalise and invalidate |
+| Failures | Each catalogue code, outcome, secondary fact and effect selectable by the test, including cancellation, timeout, unknown effects and indeterminate verification |
+
+A substitute throws on construction outside a test environment, and is never evidence of cryptographic security, interoperability or custody.
 
 ## Technical review boundary
 
 The [profile security review](docs/profile-security-review.md) records the standards reconciliation, threat treatment, reference evidence and remaining assurance gates. The initial selection is proposed for owner acceptance; neither fixture verification nor this review establishes an external cryptographic audit or production assurance.
 
 The owner-approved test specification decisions are incorporated into this target contract. See [acceptance tests](docs/acceptance-tests.md) for verification requirements and [decision record](docs/test-specification-decisions.md) for rationale. Contract changes are pre-implementation; no existing released package compatibility is claimed.
+
+
+### Message Queue digest and cursor binding (contract version 1)
+
+The approved consumer uses generateDigest with profile sha256-v1 over its RFC 8785 UTF-8 canonical immutable claim bytes; encodeValue digest format sha256-hex, version 1, returns canonical 64 lowercase ASCII hex characters. verifyDigest recomputes over identical bytes and accepts only verified matching result; never a hash of mutable transport metadata. Historical profile eligibility is checked under current policy.
+
+Opaque scoped cursor protection uses the existing cose-a256gcm-direct-v1 profile, encodeValue/decodeValue format cose-encrypt0, version 1, with eligible durable scoped data key and provider-managed nonce reservation under the profile. Use Request.context.additionalContext for exact canonical associated bytes binding installation, verified principal, session authority, tenant/group scope, filters and ordering; context source message-queue and purpose transport-cursor. Bind actual resource and policy; do not expose key material, use temporary handles or bypass directKeyAllowed, non-exportable, hybrid or recipient requirements. Policy incompatibility refuses cursor use rather than another cipher/profile. Use encrypt with protection {mode:'direct',dataKey}, decrypt with recovery {mode:'direct',dataKey}. Accept only successful complete buffered envelope/plaintext, never provisional material. MQ owns base64url token representation, expiration and interpretation of its own cursor payload; reject invalid/expired/mismatched cursor before disclosure. Profile eligibility, exact context and key binding are verified by the existing library contract; no new cryptographic primitive or provider interface. No runtime availability is asserted.
