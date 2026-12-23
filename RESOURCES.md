@@ -4,27 +4,27 @@ The external documents this repository relies on. Other documents name these ent
 
 ## Governing architecture
 
-Normative. Reviewed at `nuxt-layers/architecture` commit `84976b2ffca079744857db5e713bcba56f2c1639`.
+Normative. Reviewed at `nuxt-layers/architecture` commit `56730d587f9d4fde2360abe91520b8c27725a118`.
 
 | Entry | Governs | Verified reference |
 |---|---|---|
-| Architecture instructions | Machine-assisted development entry point | [AGENTS.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/AGENTS.md) |
-| Development protocol | Development method and acceptance gates | [CONTRIBUTING.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/CONTRIBUTING.md) |
-| Conceptual design | Cryptographic ownership, operations and information model | [stateless-library-record.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/libraries/cryptographic/stateless-library-record.md) |
-| Declaration schemas | Manifest, infrastructure and toolchain shapes | [README.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/schemas/README.md) |
-| ADR-0008 | Independent delivery and consumption of accepted revisions | [ADR-0008-independent-layer-delivery.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/decisions/ADR-0008-independent-layer-delivery.md) |
-| ADR-0010 | Documentation rules | [ADR-0010-documentation-style.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/decisions/ADR-0010-documentation-style.md) |
-| ADR-0012 | Composition, contract and dependencies | [ADR-0012-trivial-composition.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/decisions/ADR-0012-trivial-composition.md) |
-| ADR-0013 | Toolchain | [ADR-0013-development-toolchain-baseline.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/decisions/ADR-0013-development-toolchain-baseline.md) |
-| ADR-0019 | Framework-independent architecture | [ADR-0019-framework-independent-software-architecture.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/decisions/ADR-0019-framework-independent-software-architecture.md) |
-| ADR-0020 | Cryptographic agility and long-term security | [ADR-0020-cryptographic-agility-and-long-term-security.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/decisions/ADR-0020-cryptographic-agility-and-long-term-security.md) |
-| ADR-0021 | Outcome-directed machine-assisted development | [ADR-0021-outcome-directed-machine-assisted-development.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/decisions/ADR-0021-outcome-directed-machine-assisted-development.md) |
-| ADR-0022 | Cohesive domains and shared information | [ADR-0022-cohesive-domain-architecture-and-shared-information.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/decisions/ADR-0022-cohesive-domain-architecture-and-shared-information.md) |
-| Engineering Standard | Engineering quality | [engineering-standard.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/standards/engineering-standard.md) |
-| Security Standard | Security assurance | [security-standard.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/standards/security-standard.md) |
-| Privacy Standard | Personal information | [privacy-standard.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/standards/privacy-standard.md) |
-| TypeScript Package Standard | Package shape and exports | [typescript-package-standard.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/standards/typescript-package-standard.md) |
-| Capability Standard | Capability declarations | [capability-standard.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/standards/capability-standard.md) |
+| Architecture instructions | Machine-assisted development entry point | [AGENTS.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/AGENTS.md) |
+| Development protocol | Development method and acceptance gates | [CONTRIBUTING.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/CONTRIBUTING.md) |
+| Conceptual design | Cryptographic ownership, operations and information model | [stateless-library-record.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/libraries/cryptographic/stateless-library-record.md) |
+| Declaration schemas | Manifest, infrastructure and toolchain shapes | [README.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/schemas/README.md) |
+| ADR-0008 | Independent delivery and consumption of accepted revisions | [ADR-0008-independent-layer-delivery.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/decisions/ADR-0008-independent-layer-delivery.md) |
+| ADR-0010 | Documentation rules | [ADR-0010-documentation-style.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/decisions/ADR-0010-documentation-style.md) |
+| ADR-0012 | Composition, contract and dependencies | [ADR-0012-trivial-composition.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/decisions/ADR-0012-trivial-composition.md) |
+| ADR-0013 | Toolchain | [ADR-0013-development-toolchain-baseline.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/decisions/ADR-0013-development-toolchain-baseline.md) |
+| ADR-0019 | Framework-independent architecture | [ADR-0019-framework-independent-software-architecture.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/decisions/ADR-0019-framework-independent-software-architecture.md) |
+| ADR-0020 | Cryptographic agility and long-term security | [ADR-0020-cryptographic-agility-and-long-term-security.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/decisions/ADR-0020-cryptographic-agility-and-long-term-security.md) |
+| ADR-0021 | Outcome-directed machine-assisted development | [ADR-0021-outcome-directed-machine-assisted-development.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/decisions/ADR-0021-outcome-directed-machine-assisted-development.md) |
+| ADR-0022 | Cohesive domains and shared information | [ADR-0022-cohesive-domain-architecture-and-shared-information.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/decisions/ADR-0022-cohesive-domain-architecture-and-shared-information.md) |
+| Engineering Standard | Engineering quality | [engineering-standard.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/standards/engineering-standard.md) |
+| Security Standard | Security assurance | [security-standard.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/standards/security-standard.md) |
+| Privacy Standard | Personal information | [privacy-standard.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/standards/privacy-standard.md) |
+| TypeScript Package Standard | Package shape and exports | [typescript-package-standard.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/standards/typescript-package-standard.md) |
+| Capability Standard | Capability declarations | [capability-standard.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/standards/capability-standard.md) |
 
 ## Related designs and contracts
 
@@ -32,10 +32,10 @@ Normative where this contract depends on them.
 
 | Entry | Provides | Verified reference |
 |---|---|---|
-| Error Normalisation design | Catalogue information model | [stateless-library-record.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/libraries/error-normalisation/stateless-library-record.md) |
+| Error Normalisation design | Catalogue information model | [stateless-library-record.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/libraries/error-normalisation/stateless-library-record.md) |
 | Error Normalisation contract | Consumption of `ERROR_CATALOGUE` | [CONTRACT.md](https://github.com/nuxt-layers/error-normalisation/blob/0f9b3c3eb33f63113232e470ea3c896a07037191/CONTRACT.md) |
 | Infrastructure contract | Connection facilities a host may supply | [CONTRACT.md](https://github.com/nuxt-layers/infrastructure/blob/b1930758332ebd8cdfda102c0ce9ac4182496ffb/CONTRACT.md) |
-| Infrastructure technology record | Cryptographic technology inventory | [infrastructure-record.md](https://github.com/nuxt-layers/architecture/blob/84976b2ffca079744857db5e713bcba56f2c1639/docs/infrastructure/infrastructure/infrastructure-record.md) |
+| Infrastructure technology record | Cryptographic technology inventory | [infrastructure-record.md](https://github.com/nuxt-layers/architecture/blob/56730d587f9d4fde2360abe91520b8c27725a118/docs/infrastructure/infrastructure/infrastructure-record.md) |
 
 ## Shared repository resources
 
