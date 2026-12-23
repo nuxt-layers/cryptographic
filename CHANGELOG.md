@@ -7,6 +7,7 @@
 - Contract: defined profile descriptions, policy evaluation, key-reference compatibility, authority invocation, binding capacity, release and effect reporting; added consumer obligations, relationships, substitute requirements, a keyed example and versioning rules.
 - Documentation: aligned the root documents with the documentation rules, moved external links into the resources register and added the Claude instruction entry point.
 - Contract: `directKeyAllowed` governs new direct-mode protection only, so existing content stays readable as its profile permits.
+- Documentation: links to project repositories follow their default branches instead of pinned revisions, and `toolchain.json` names the latest catalogue without one.
 - Authority: stated that the conceptual design and the contract are the canonical records for building the package.
 - Declarations: recorded the browser verification tool in `toolchain.json`, updated its source revision and clarified facility requirements.
 
