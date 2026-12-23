@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 2026-12-23
+
+- Contract: defined profile descriptions, policy evaluation, key-reference compatibility, authority invocation, binding capacity, release and effect reporting; added consumer obligations, relationships, substitute requirements, a keyed example and versioning rules.
+- Documentation: aligned the root documents with the documentation rules, moved external links into the resources register and added the Claude instruction entry point.
+- Declarations: recorded the browser verification tool in `toolchain.json`, updated its source revision and clarified facility requirements.
+
+### Earlier
+
 - Establish the target public contract for the stateless Cryptographic library, including its typed operations, custody and staging ports, limits, error catalogue and initial profile requirements.
 - Record capability metadata, conditional facilities, development toolchain and shared repository resources.
 - No package implementation, release, verified interoperability or operational acceptance exists yet.

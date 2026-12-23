@@ -6,13 +6,14 @@
   "dependencies": {},
   "devDependencies": {
     "@types/node": "26.6.11",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "playwright": "1.66.0"
   },
   "frameworkManaged": {},
   "profile": "typescript",
   "source": {
     "repository": "nuxt-layers-test/development-tools",
-    "revision": "90c71d8da43e1cd5e8f5d0aa381c2086d54eecdc215d4d3944e6955e387ded31",
+    "revision": "7c6d160bf069d82a63b19903e1a210ab32dafced49ee3bd29082014108c8cd69",
     "path": "toolchain-catalogue.json"
   }
 }

@@ -7,9 +7,9 @@
       "kind": "key-custody",
       "port": "KeyProvider",
       "contract": "CONTRACT.md",
-      "compatibility": "Contract 1; selected profile, custody, key-use and reservation guarantees",
+      "compatibility": "Contract 1; selected profile, custody and key use; durable nonce reservation for direct-key and durable wrapping use",
       "optional": true,
-      "absenceBehavior": "Direct unkeyed digest operations remain available; refuse affected keyed operations.",
+      "absenceBehavior": "Unkeyed digest operations remain available; keyed operations are refused.",
       "failureBehavior": "Return qualified failure without downgrade or usable partial output."
     },
     {
@@ -19,7 +19,7 @@
       "contract": "CONTRACT.md",
       "compatibility": "Contract 1; isolated bounded sessions, exact completion and invalidation",
       "optional": true,
-      "absenceBehavior": "Atomic byte operations remain available; refuse operations needing staging.",
+      "absenceBehavior": "Atomic byte operations remain available; streaming is refused.",
       "failureBehavior": "Prevent publication; report failure and uncertain cleanup."
     }
   ]
