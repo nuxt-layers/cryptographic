@@ -57,6 +57,8 @@ Normative where the contract names the mechanism or format.
 | FIPS 204 | ML-DSA | [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) |
 | RFC 3394 | AES key wrap | [RFC 3394](https://www.rfc-editor.org/rfc/rfc3394.html) |
 | RFC 4648 | Canonical base64url | [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html) |
+| RFC 8032 | Ed25519 | [RFC 8032](https://www.rfc-editor.org/rfc/rfc8032.html) |
+| RFC 9421 | HTTP message signatures, the transport profile's first consumer | [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421.html) |
 | RFC 5083 | CMS authenticated-enveloped data | [RFC 5083](https://www.rfc-editor.org/rfc/rfc5083.html) |
 | RFC 5084 | AES-GCM in CMS | [RFC 5084](https://www.rfc-editor.org/rfc/rfc5084.html) |
 | RFC 5652 | CMS | [RFC 5652](https://www.rfc-editor.org/rfc/rfc5652.html) |

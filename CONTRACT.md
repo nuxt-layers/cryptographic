@@ -314,7 +314,7 @@ PortCall carries the exact profile and trusted authority. Provider capabilities 
 
 ### Normative initial profile definitions
 
-The following selects concrete standard formats under ADR-0020. No new primitive, KEM combiner, key exchange or cipher is defined. Application-specific metadata uses the standard extensibility of CMS attributes and COSE protected headers. These definitions are proposed contract choices, not evidence of external cryptographic review, interoperability or an implemented package. Mandatory hybrid protection is refused by these initial non-hybrid profiles; a hybrid profile may be added only after review of a standard interoperable mechanism. No other profiles or encoding aliases are initially supported.
+The following selects concrete standard formats under ADR-0020. No new primitive, KEM combiner, key exchange or cipher is defined. Application-specific metadata uses the standard extensibility of CMS attributes and COSE protected headers. These definitions are proposed contract choices, not evidence of external cryptographic review, interoperability or an implemented package. Mandatory hybrid protection is refused by these initial non-hybrid profiles; a hybrid profile may be added only after review of a standard interoperable mechanism. No other profiles or encoding aliases are supported.
 
 | Profile ID | Operations and canonical format | Algorithms |
 |---|---|---|
@@ -325,6 +325,7 @@ The following selects concrete standard formats under ADR-0020. No new primitive
 | mlkem768-kek-v1 | encapsulate/decapsulate; jcs | ML-KEM-768, HKDF-SHA-256 |
 | cose-a256gcm-wrap-v1 | wrap/unwrap; cose-encrypt0 | COSE A256GCM |
 | cms-mldsa65-v1 | sign/verify; cms-der | ML-DSA-65 pure, SHA-512 |
+| ed25519-transport-v1 | sign/verify, short-lived transport authentication only; ed25519-raw | Ed25519 pure |
 
 Generate temporary data keys under the selected envelope or wrapping profile; release under the issuing profile. Validate/discover/encode/decode apply to the corresponding supported value kinds. Migration validates both profiles separately; initial modes always re-encrypt rather than rewrap because recovery metadata is authenticated with the content. No alias, algorithm selection from untrusted metadata, or direct-mode fallback. recipientRequired denies symmetric and direct envelope creation and destination migration; any explicit required recipient policy must be satisfied by the entire recovery set. Hybrid-required policy refuses these non-hybrid profiles. Historical recovery uses the current authorised recovery policy. Public KeyRef is trusted access selection; portable KeyLocator is untrusted metadata. Profile discovery distinguishes support from eligibility. For every operation the supplied policy must permit the exact profile and its mandatory constituent mechanisms; an envelope profile authorises its fixed constituent sequence, not arbitrary independent constituent calls.
 
@@ -357,6 +358,23 @@ Encapsulation is the canonical JCS object Binding plus key:recipient Locator, da
 #### Detached signatures
 
 Use RFC 5652 ContentInfo id-signedData (1.2.840.113549.1.7.2) wrapping DER SignedData, version 3; digestAlgorithms exactly SHA-512 OID 2.16.840.1.101.3.4.2.3, absent parameters; encapContentInfo id-data, eContent absent; certificates and crls absent; exactly one SignerInfo version 3 with subjectKeyIdentifier equal to independently resolved trusted public-key identifier. digestAlgorithm SHA-512 as above; signatureAlgorithm ML-DSA-65 OID 2.16.840.1.101.3.4.3.18, absent parameters; signature exactly 3309 octets; unsignedAttrs absent. signedAttrs contains exactly content-type id-data, message-digest (1.2.840.113549.1.9.4, one 64-octet SHA-512 of exact message), and binding attribute 2.25.143892597981495862445474874584502378963 with JCS Binding plus key:signature Locator, representation:"message". Sign complete DER SET OF signedAttrs with universal tag, pure ML-DSA, empty ML-DSA context under RFC 9882; hedged randomness from approved entropy. No HashML-DSA or caller digest accepted by this initial profile. Verification recomputes the message digest, checks independent expected context and signer locator, then verifies pure ML-DSA signature; mismatch after structurally valid authorised check is invalid, malformed/unsupported or unavailable prerequisite indeterminate. Neither embedded identifier nor signature proves identity, time or legal trust.
+
+#### Transport authentication signatures (`ed25519-transport-v1`)
+
+An additive profile for interoperability protocols that authenticate one short-lived exchange, first for HTTP Message Signatures (RFC 9421) in Federation's native peer profile. It does not lower the ML-DSA floor and is never used for long-lived signatures, stored evidence, encryption or key establishment.
+
+| Item | Rule |
+|---|---|
+| Algorithm | Pure Ed25519 (RFC 8032 §5.1); no Ed25519ph or Ed25519ctx, no prehash |
+| Input | `SignatureInput` of kind `message` only, 1 to 16384 bytes, signed exactly as supplied. A `digest` input is PROTECTION_REFUSED; an empty or longer message is INVALID_INPUT |
+| Purpose | `context.purpose` must be exactly `transport-authentication`, and `KeyRef.purpose` and `KeyRef.scope.purpose` match it (§8.3); otherwise PROTECTION_REFUSED. A key used here is used for nothing else |
+| Signature value | `bytes` is the 64-octet RFC 8032 signature; `representation` is `message`; `key` and `context` are the caller's trusted values and are not part of the signed or encoded representation |
+| Encoding | `encodeValue` with format `ed25519-raw`, version 1, returns the 64 octets. The bytes carry no metadata, so `decodeValue` is UNSUPPORTED_PROFILE: a verifier builds the `Signature` value from the received bytes and its own expected locator and context |
+| Keys | Roles `signing-private` and `verification-public`. The public key is the 32-octet RFC 8032 encoding, held and resolved by the provider or in-process access from the trusted `KeyRef`. The library exports no key; publishing a public key is the custodian's facility |
+| Provider | `KeyProvider.sign` and `verify` receive the exact message in the parameter named `derSignedAttributes`, and sign or check pure Ed25519 over it. `PortCall` carries the profile, so a provider never infers it from the bytes |
+| Verification | As RFC 8032 §5.1.7, refusing non-canonical encodings. A signature that is not 64 octets is INVALID_INPUT and indeterminate; a completed failed check is invalid |
+
+The signed bytes alone bind the protocol's recipient, purpose and validity. The consumer must build them so that the signature expires within 300 seconds, check that validity with its own trusted time, and refuse replay. The library has no clock and checks neither. Policy disposition and flags apply as for other profiles (§8.2): a disabled or unlisted profile refuses without fallback, and `hybridRequired` refuses it. Known-answer inputs are the RFC 8032 §7.1 Ed25519 test vectors.
 
 #### Public value encoding and decoding
 
@@ -438,6 +456,7 @@ For the initial release the following security floors apply in addition to profi
 | Symmetric key protection | A 256-bit wrapping key and reviewed authenticated wrapping mechanism. AES-KW under RFC 3394 is permitted only within a reviewed protection format that also authenticates the expected context and recovery metadata; independent wrap/unwrap must provide the same binding, not bare AES-KW. Distinguish data, wrapping and signing key purposes. |
 | Recipient protection | ML-KEM-768 or stronger under FIPS 203 and SP 800-227, with the reviewed profile's purpose-separated derivation and 256-bit wrapping protection. RFC 9629 and RFC 9936 define interoperable CMS KEM recipient processing. |
 | Signatures | ML-DSA-65 or stronger under FIPS 204 for long-lived signatures; reviewed standard representations such as RFC 9882. Use the profile-defined signing representation; no arbitrary prehash substitution. |
+| Short-lived transport authentication | Ed25519 under RFC 8032 (`ed25519-transport-v1`), only where an approved interoperability protocol requires it; never for long-lived signatures. |
 | Content digests | SHA-256 under FIPS 180-4; exact supplied bytes as specified below. |
 
 Use reviewed standard envelope/signature formats, for example CMS AuthEnvelopedData (RFC 5083, RFC 5084) and SignedData where their selected profiles meet every binding and custody requirement. A standard container alone does not authenticate all recipient metadata: the chosen profile must authenticate the complete recovery set and expected context using its reviewed authenticated-data or signed-content mechanism. Do not add a bespoke cryptographic combiner or imply that an RFC for one mechanism defines a complete protection protocol. The library publishes the exact interoperable format, algorithm identifiers, canonical encoding and known-answer vectors in its public contract and associated versioned definitions; this is required before G2 completion. Initial whole-message profiles must support both bounded byte inputs and protected staging for streams; a distinct framed profile is optional, not a prerequisite for streaming functionality.
@@ -730,7 +749,7 @@ These rules apply to every implementation and substitute. They refine §§2–3 
 
 ### 8.1 Profile descriptions
 
-`discoverProfiles` returns these seven descriptions with `version: 1`, `hybrid: false` and `limits` equal to `LIMITS`.
+`discoverProfiles` returns these eight descriptions (seven initial profiles and the additive transport profile) with `version: 1`, `hybrid: false` and `limits` equal to `LIMITS`.
 
 | Profile ID | `format` | `algorithms` | `roles` | `nonExportableSupported` |
 |---|---|---|---|---|
@@ -741,18 +760,20 @@ These rules apply to every implementation and substitute. They refine §§2–3 
 | mlkem768-kek-v1 | jcs | ML-KEM-768, HKDF-SHA-256 | recipient-public, recipient-private | true |
 | cose-a256gcm-wrap-v1 | cose-encrypt0 | A256GCM | wrapping | true |
 | cms-mldsa65-v1 | cms-der | ML-DSA-65, SHA-512 | signing-private, verification-public | true |
+| ed25519-transport-v1 | ed25519-raw | Ed25519 | signing-private, verification-public | true |
 
 `interoperability` is non-empty informative text naming the applicable standards; do not branch on it. `operations` contains exactly:
 
 | Profiles | `operations` |
 |---|---|
-| Every profile | validateProfile, encodeValue, decodeValue |
+| Every profile | validateProfile, encodeValue |
+| Every profile except ed25519-transport-v1 | also decodeValue |
 | sha256-v1 | also generateDigest, verifyDigest |
 | The three envelope profiles | also createInProcessBinding, validateEnvelope, encrypt, decrypt, migrate |
 | The two CMS envelope profiles | also generateTemporaryDataKey, releaseTemporaryHandle |
 | mlkem768-kek-v1 | also createInProcessBinding, encapsulate, decapsulate, releaseTemporaryHandle |
 | cose-a256gcm-wrap-v1 | also createInProcessBinding, generateTemporaryDataKey, wrap, unwrap, releaseTemporaryHandle |
-| cms-mldsa65-v1 | also createInProcessBinding, sign, verify |
+| cms-mldsa65-v1 and ed25519-transport-v1 | also createInProcessBinding, sign, verify |
 
 `discoverProfiles` belongs to no profile, so filtering by it returns an empty list. Invoking an operation with a profile that does not list it returns UNSUPPORTED_PROFILE. A provider or runtime may support less; `validateProfile` reports that.
 

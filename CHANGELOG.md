@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-12-24
+
+- Contract: added the `ed25519-transport-v1` signature profile for short-lived transport authentication, as the conceptual design now permits. Compatible addition under contract version 1; the seven initial profiles are unchanged. The acceptance test specification does not yet cover it.
+
 ### 2026-12-23
 
 - Contract: defined profile descriptions, policy evaluation, key-reference compatibility, authority invocation, binding capacity, release and effect reporting; added consumer obligations, relationships, substitute requirements, a keyed example and versioning rules.
