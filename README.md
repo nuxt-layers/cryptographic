@@ -4,7 +4,7 @@
 
 ## Capabilities
 
-- Versioned protection profiles for symmetric, direct-key and ML-KEM recipient encryption, ML-DSA signatures and SHA-256 digests.
+- Versioned protection profiles for symmetric, direct-key and ML-KEM recipient encryption, ML-DSA signatures, short-lived Ed25519 transport signatures and SHA-256 digests.
 - Complete envelope operations (encrypt, decrypt, migrate) and their constituent key operations.
 - Portable, standard formats bound to the consumer's context.
 - Closed results that report refusal, failure and uncertainty without exposing protected material.
