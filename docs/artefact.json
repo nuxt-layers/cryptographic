@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "profile": "conceptual",
+  "id": "cryptographic",
+  "name": "Cryptographic",
+  "description": "Reusable application-level cryptographic protection through reviewed primitives and standardised protocols; no durable key custody or domain authority.",
+  "kind": "library",
+  "subtype": "stateless",
+  "classification": "foundation",
+  "ownership": "none",
+  "designRecord": "docs/libraries/cryptographic/stateless-library-record.md",
+  "provides": [
+    {
+      "id": "authenticated-encryption",
+      "type": "service",
+      "description": "Versioned authenticated encryption and decryption."
+    },
+    {
+      "id": "key-envelopes",
+      "type": "service",
+      "description": "Key encapsulation, wrapping and controlled envelope migration."
+    },
+    {
+      "id": "digital-signatures",
+      "type": "service",
+      "description": "Signature creation and historical verification."
+    },
+    {
+      "id": "cryptographic-profiles",
+      "type": "data",
+      "description": "Approved profile identifiers, compatibility and validation."
+    },
+    {
+      "id": "content-digests",
+      "type": "service",
+      "description": "Profile-bound generation and verification of bounded content digests without key custody."
+    }
+  ],
+  "requires": [],
+  "relationships": [],
+  "governingDecisions": [
+    "ADR-0019",
+    "ADR-0020"
+  ],
+  "unresolvedRelationships": []
+}
